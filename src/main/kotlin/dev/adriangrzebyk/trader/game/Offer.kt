@@ -14,6 +14,9 @@ data class Offer(val playerEmail: String, val system: StarSystem, val goods: Goo
 	/** Whether this offer is for [good]: the same good at the same system. */
 	fun isFor(good: MarketGood): Boolean = system == good.system && goods == good.goods
 
+	/** Whether this is [email]'s offer for [good]. */
+	fun isOf(email: String, good: MarketGood): Boolean = playerEmail == email && isFor(good)
+
 	/**
 	 * The most units this offer allows at [counter] (R34): for a buy, the counter less the buy target of its price's
 	 * distance from [startPrice]; for a sell, the sell target less the counter (R13, R15 saturation). The start price is

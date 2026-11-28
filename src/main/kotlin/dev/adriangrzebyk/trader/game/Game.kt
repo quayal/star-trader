@@ -1988,8 +1988,8 @@ data class Game(
 		current.limpyAsk?.let { throw InvalidGameOperationException(current.limpyWaitingText(corporationNames())) }
 		val good = current.nextGood()
 		val dictator = players.firstOrNull { it.isDictatorOf(good.system, good.goods) }
-		// R108: with no Dictator there, Limpy's owner in Port there is asked first, once a turn.
-		val limpy = players.firstOrNull { dictator == null && it.mayDictateAt(good.system) && !current.hasUsedLimpy(it.email) }
+		// R108: with no Dictator there, Limpy's owner in Port there is asked first, once a turn, unless they placed an offer for it.
+		val limpy = players.firstOrNull { dictator == null && it.mayDictateAt(good.system) && current.mayAskLimpy(it.email, good) }
 		if (limpy != null) {
 			return copy(turn = current.askLimpy(limpy.email))
 		}
@@ -2011,7 +2011,7 @@ data class Game(
 
 	/**
 	 * [email], asked about Limpy (R108), [acts] as Dictator of the next good for its resolution, or passes and keeps him for
-	 * another good this turn. Acting replaces their own offer on that good and reveals Limpy.
+	 * another good this turn. Acting reveals Limpy. They have no offer of their own on that good: they wouldn't be asked.
 	 */
 	fun answerLimpy(email: String, acts: Boolean, dice: Dice): Game {
 		val current = turnAwaiting(email, Turn::limpyToDecide, Turn::limpyWaitingText)
@@ -2021,7 +2021,7 @@ data class Game(
 			return withNextGoodResolving(answered, current.firstInInitiative(), null, dice)
 		}
 		val line = LogEntry.event(current.number, Agent.LIMPY.actedLog(corporationOf(email), " lets them act as Dictator of ${good.label()}"))
-		return copy(log = log + line).withNextGoodResolving(answered.withoutOfferOf(email, good), current.firstInInitiative(), email, dice)
+		return copy(log = log + line).withNextGoodResolving(answered, current.firstInInitiative(), email, dice)
 	}
 
 	/**

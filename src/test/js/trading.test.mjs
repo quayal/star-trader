@@ -819,6 +819,7 @@ describe('the Limpy ask (R108; creator, 2026-11-26: decide with everything in vi
 		{ playerId: VEGA, system: 'MU_HERCULIS', goods: 'ISO', type: 'BUY', price: 11 },
 		{ playerId: VEGA, system: 'MU_HERCULIS', goods: 'FOOD', type: 'SELL', price: 3 },
 		{ playerId: VEGA, system: 'TAU_CETI', goods: 'POLY', type: 'SELL', price: 5 },
+		{ playerId: ME, system: 'MU_HERCULIS', goods: 'POLY', type: 'BUY', price: 5 },
 	];
 	asked.players = asked.players.map(p => (p.id === ME ? { ...p, ships: [{ name: 'Kestrel', system: 'MU_HERCULIS', location: 'PORT' }] }
 		: p.id === ALTAIR ? { ...p, marketPositions: [{ system: 'MU_HERCULIS', goods: 'POLY', tier: 'DICTATOR' }] } : p));
@@ -827,13 +828,19 @@ describe('the Limpy ask (R108; creator, 2026-11-26: decide with everything in vi
 		const briefing = limpyBriefing(asked, ME);
 
 		assert.equal(briefing.systemName, 'Mu Herculis');
-		assert.deepEqual(briefing.goods.map(g => [g.goods, g.now, g.price, g.indicator, g.units, g.limpyCan]), [
-			['ISO', true, 9, 'S/D −9', 3, true],
-			['FOOD', false, 4, 'S/D 0', 7, true],
-			['POLY', false, 6, 'S/D +2', 0, false],
+		assert.deepEqual(briefing.goods.map(g => [g.goods, g.now, g.price, g.indicator, g.units, g.limpyCan, g.limpyNot]), [
+			['ISO', true, 9, 'S/D −9', 3, true, null],
+			['FOOD', false, 4, 'S/D 0', 7, true, null],
+			['POLY', false, 6, 'S/D +2', 0, false, 'another player is Dictator'],
 		]);
 		assert.deepEqual(briefing.goods[0].offers, [{ who: 'Vega Lines', type: 'BUY', typeName: 'Buy', price: 11 }]);
-		assert.deepEqual(briefing.goods[2].offers, []);
+		assert.deepEqual(briefing.goods[2].offers, [{ who: 'You', type: 'BUY', typeName: 'Buy', price: 5 }]);
+	});
+
+	it('says Limpy can\'t take a later good the viewer placed an offer for (creator, 2026-11-28)', () => {
+		const free = { ...asked, players: asked.players.map(p => ({ ...p, marketPositions: [] })) };
+		const poly = limpyBriefing(free, ME).goods.find(g => g.goods === 'POLY');
+		assert.deepEqual([poly.limpyCan, poly.limpyNot], [false, 'you placed an offer for it']);
 	});
 
 	it('is nothing when the viewer isn\'t asked', () => {
