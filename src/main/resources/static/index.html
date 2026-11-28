@@ -569,6 +569,7 @@
 		.opportunity-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-related); align-items: end; }
 		.opportunity-field { display: grid; gap: var(--space-hairline); }
 		.opportunity-field > span { font-size: var(--text-body); color: var(--text-primary); font-weight: 600; }
+		.opportunity-field--wide { grid-column: 1 / -1; } /* a slider needs the row's width */
 		.opportunity-modules { display: flex; flex-wrap: wrap; gap: var(--space-group); }
 		.opportunity-modules .choice { min-width: 110px; }
 		.opportunity-take { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-related); flex-wrap: wrap; }
@@ -2133,6 +2134,7 @@
 		COLLECT_BUTTON,
 		COLLECT_ELSEWHERE_TEXT,
 		COLLECT_INTRO,
+		COLLECT_LEAVE_LABEL,
 		OPPORTUNITY_LINK_TEXT,
 		OPPORTUNITY_ELSEWHERE_TEXT,
 		OPPORTUNITY_NOT_YET_TEXT,
@@ -2142,10 +2144,11 @@
 		blocksText,
 		canPlanFactory,
 		canBuy,
-		collectDefaults,
 		collectFactories,
 		collectHeading,
 		collectKey,
+		collectRebalance,
+		collectSplit,
 		collectWarning,
 		destinationLabel,
 		doneInvestingAcceptedText,
@@ -3126,7 +3129,7 @@
 		const briefing = limpyBriefing(game, viewerId);
 		drawOnce('limpy-goods', JSON.stringify(briefing), () => (briefing?.goods ?? []).map(good => element('tr', { class: good.now ? 'limpy-now' : '' },
 			element('th', { scope: 'row' }, element('span', { class: `good good--${good.goods.toLowerCase()}` }, good.goods),
-				good.now ? element('span', { class: 'muted' }, ' (now)') : good.limpyCan ? '' : element('span', { class: 'muted' }, ' (another player is Dictator: not for Limpy)')),
+				good.now ? element('span', { class: 'muted' }, ' (now)') : good.limpyCan ? '' : element('span', { class: 'muted' }, ` (${good.limpyNot}: not for Limpy)`)),
 			element('td', { class: 'num' }, good.price === null ? '\u2014' : `${good.price} HT`),
 			element('td', {}, ...(good.level ? [`${good.indicator.replace('S/D ', '')} `, levelLabel(good.level)] : ['\u2014'])),
 			element('td', { class: 'num' }, `${good.units} u`),
@@ -4873,9 +4876,21 @@
 		return [...$('collect-factories').querySelectorAll('input')];
 	}
 
-	/** The typed text per factory and destination, in the order the rows were drawn. */
+	/** The units per factory and destination, from the sliders (creator, 2026-11-28), without the left-behind row. */
 	function collectValues(factories) {
-		return factories.map((factory, f) => factory.destinations.map((_, d) => $(`collect-${f}-${d}`).value));
+		return factories.map((factory, f) => factory.destinations.map((_, d) => String(shownCollect.splits[f][d])));
+	}
+
+	/** Moves factory [f]'s sliders to [split] and shows each row's units. */
+	function showCollectSplit(f, split) {
+		shownCollect.splits[f] = split;
+		split.forEach((units, row) => {
+			const range = $(`collect-${f}-${row}`);
+			if (range) {
+				range.value = String(units);
+				$(`collect-${f}-${row}-value`).textContent = `${units} u`;
+			}
+		});
 	}
 
 	function setCollectError(checked) {
@@ -4888,10 +4903,7 @@
 
 	/** S03-3, S03-4: the loss warning follows what's typed, so it's read before the player confirms. */
 	function updateCollectWarning() {
-		const amounts = shownCollect.factories.map((_, f) => shownCollect.factories[f].destinations.map((_d, d) => {
-			const units = Number($(`collect-${f}-${d}`).value.trim());
-			return Number.isInteger(units) && units >= 0 ? units : 0;
-		}));
+		const amounts = shownCollect.factories.map((factory, f) => factory.destinations.map((_d, d) => shownCollect.splits[f][d] ?? 0));
 		const text = collectWarning(shownCollect.factories, amounts);
 		if ($('collect-warning').textContent !== text) {
 			$('collect-warning').textContent = text;
@@ -4908,18 +4920,22 @@
 		const factories = collectFactories(game);
 		const key = `${collectKey(game)}/${JSON.stringify(factories)}`;
 		if (shownCollect?.key !== key) {
-			shownCollect = { key, factories };
+			shownCollect = { key, factories, splits: factories.map(collectSplit) };
 			$('collect-intro').textContent = COLLECT_INTRO;
 			$('collect-button').textContent = COLLECT_BUTTON;
+			// Creator, 2026-11-28: a linked slider per destination, as in Trading, plus what's left behind; they add up to the output.
 			$('collect-factories').replaceChildren(...factories.map((factory, f) => {
-				const defaults = collectDefaults(factory);
-				const rows = factory.destinations.map((destination, d) => element('div', { class: 'trade-ship' },
-					element('label', { for: `collect-${f}-${d}` }, destinationLabel(destination)),
-					element('input', { class: 'control price-input', id: `collect-${f}-${d}`, inputmode: 'numeric', value: String(defaults[d]), 'aria-describedby': 'collect-error' })));
+				const labels = [...factory.destinations.map(destinationLabel), COLLECT_LEAVE_LABEL];
+				const rows = factory.destinations.length ? labels.map((label, row) => element('div', { class: 'trade-place' },
+					element('label', { for: `collect-${f}-${row}` }, label),
+					element('div', { class: 'slider' },
+						element('input', { class: 'slider__range', id: `collect-${f}-${row}`, type: 'range', min: '0', max: String(factory.units), step: '1', value: '0', 'data-factory': String(f), 'data-row': String(row), 'aria-describedby': 'collect-error' }),
+						element('output', { class: 'slider__value', id: `collect-${f}-${row}-value`, for: `collect-${f}-${row}` })))) : [];
 				return element('fieldset', { class: 'trade-ships' },
 					element('legend', { class: 'field-label' }, collectHeading(factory)),
 					...(rows.length ? rows : [element('p', { class: 'muted' }, `You have no warehouse or ship in port at ${factory.systemName}, so this output will be lost.`)]));
 			}));
+			factories.forEach((_, f) => showCollectSplit(f, shownCollect.splits[f]));
 			setCollectError(null);
 			$('collect-message').textContent = '';
 			updateCollectWarning();
@@ -4927,9 +4943,14 @@
 		$('collect-button').disabled = submittingCollect;
 	}
 
-	// Typing again clears a shown error: it was about what was there before.
-	$('collect-factories').addEventListener('input', () => {
+	// Moving a slider moves the factory's others (creator, 2026-11-28), and clears a shown error: it was about what was there before.
+	$('collect-factories').addEventListener('input', (event) => {
 		setCollectError(null);
+		const f = Number(event.target.dataset.factory);
+		const row = Number(event.target.dataset.row);
+		if (Number.isInteger(f) && Number.isInteger(row) && shownCollect) {
+			showCollectSplit(f, collectRebalance(shownCollect.factories[f], shownCollect.splits[f], row, Number(event.target.value)));
+		}
 		updateCollectWarning();
 	});
 
@@ -7011,7 +7032,11 @@
 		const shipOptions = names => names.map(name => element('option', { value: name }, name));
 		drawOnce('opportunity-forms', JSON.stringify([forms, myTurn]), () => forms.map(form => {
 			const ship = element('select', { class: 'control', 'aria-label': 'Ship' }, ...shipOptions(form.ships));
-			const units = element('input', { class: 'control price-input', inputmode: 'numeric', value: String(form.defaultUnits), 'aria-label': `Units (1–${form.maxUnits})` });
+			// Creator, 2026-11-28: the units bought onto the ship on a slider, as wherever goods are split.
+			const units = element('input', { class: 'slider__range', type: 'range', step: '1', 'aria-label': `Units (1–${form.maxUnits})` });
+			fitSlider(units, form.maxUnits, form.defaultUnits);
+			const unitsValue = element('output', { class: 'slider__value' }, sliderText(Number(units.value), form.maxUnits));
+			units.addEventListener('input', () => { unitsValue.textContent = sliderText(Number(units.value), form.maxUnits); });
 			const name = element('input', { class: 'control', 'aria-label': 'New ship name', placeholder: 'Ship name' });
 			const hull = element('select', { class: 'control', 'aria-label': 'Hull' },
 				...(form.hullOptional ? [element('option', { value: '' }, 'No hull: modules for a ship on the Planet')] : []),
@@ -7030,7 +7055,9 @@
 				placement.push(field(form.kind === 'MILITARY_SHIP' ? 'Or fit the modules to' : 'Ship', ship));
 			}
 			if (form.units) {
-				placement.push(field(`Units (1–${form.maxUnits})`, units));
+				const unitsField = field('Units', element('div', { class: 'slider' }, units, unitsValue));
+				unitsField.classList.add('opportunity-field--wide');
+				placement.push(unitsField);
 			}
 			if (placement.length) {
 				groups.push(group(form.kind === 'MILITARY_SHIP' ? 'Without a hull' : 'Where', element('div', { class: 'opportunity-fields' }, ...placement)));

@@ -400,4 +400,16 @@ class TurnTest {
 		assertThat(started.reachedOffers).isEmpty()
 		assertThat(started.recordTrade(0, null).reachedOffers).containsExactly(b)
 	}
+
+	@Test
+	fun shouldLetLimpyBeOfferedOnlyOnceATurnAndNotForAGoodWithTheirOwnOffer() {
+		// R108: one good a turn; not one the player placed an offer for (creator, 2026-11-28)
+		val good = MarketGood(StarSystem.TAU_CETI, Goods.ISO)
+		val turn = Turn.bidding(1).copy(offers = listOf(Offer("a", StarSystem.TAU_CETI, Goods.ISO, OfferType.BUY, 6)))
+
+		assertThat(turn.mayAskLimpy("a", good)).isFalse()
+		assertThat(turn.mayAskLimpy("a", MarketGood(StarSystem.TAU_CETI, Goods.POLY))).isTrue()
+		assertThat(turn.mayAskLimpy("b", good)).isTrue()
+		assertThat(turn.copy(limpyUsedBy = listOf("b")).mayAskLimpy("b", good)).isFalse()
+	}
 }
