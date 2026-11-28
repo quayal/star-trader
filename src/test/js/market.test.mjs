@@ -28,7 +28,7 @@ const BOARD = [
 	{ id: 'MU_HERCULIS', name: 'Mu Herculis', market: [market('FOOD', 9, 0), market('ISO', 11, 2)] },
 ];
 
-function game({ offers = [], cargo = { FOOD: 6, ISO: 2 }, cargoUsed = 8, warehouses = [], phase = 'BIDDING', shipLocation = 'PORT', positions = [] } = {}) {
+function game({ offers = [], cargo = { FOOD: 6, ISO: 2 }, cargoUsed = 8, warehouses = [], phase = 'BIDDING', shipLocation = 'PORT', positions = [], passengers = [] } = {}) {
 	return {
 		status: 'RUNNING',
 		board: BOARD,
@@ -58,6 +58,7 @@ function game({ offers = [], cargo = { FOOD: 6, ISO: 2 }, cargoUsed = 8, warehou
 			}],
 			warehouses,
 			offers,
+			passengerGroups: passengers,
 			expeditions: [],
 			tipOffs: [],
 		},
@@ -223,5 +224,39 @@ describe('Market: where a holding sells (2026-11-28 criterion 6)', () => {
 			+ 'ISO 2 sells best at Mu Herculis 11 (92%), then Beta Hydri 9 (58%), Tau Ceti 4 (here).');
 		assert.equal(outletsText(game({ cargo: {}, cargoUsed: 0 }), ME, 'ship:Wayfarer'), 'Wayfarer holds nothing to sell.');
 		assert.equal(outletsText(game(), ME, null), '');
+	});
+});
+
+describe('Market: passengers (creator, 2026-11-28)', () => {
+	const toMu = { ship: 'Wayfarer', to: 'MU_HERCULIS', toName: 'Mu Herculis', groups: 2, penalty: 20 };
+
+	it('says on the ship\'s chip where its passengers are due and what missing them costs', () => {
+		const [chip] = holdings(game({ passengers: [toMu] }), ME);
+		assert.equal(chip.passengers, '2 passenger groups due in Mu Herculis Port (20 HT if missed)');
+		assert.equal(holdings(game(), ME)[0].passengers, '');
+	});
+
+	it('names in a system\'s column whose passengers are due there', () => {
+		const columns = marketColumns(game({ passengers: [toMu, { ...toMu, groups: 1, penalty: 10 }] }), ME);
+		assert.deepEqual(columns.map(c => c.passengers), ['', '', 'Passengers due: Wayfarer 3']);
+	});
+
+	it('warns when an offer is covered only by a ship whose passengers are due elsewhere', () => {
+		const sell = offer('BETA_HYDRI', 'Beta Hydri', 'FOOD', 'SELL', 14);
+		const check = offersCheck(game({ offers: [sell], passengers: [toMu] }), ME);
+		assert.deepEqual(warningsFor(check, 'BETA_HYDRI', 'FOOD'), [
+			'Relies on Wayfarer reaching Beta Hydri (58%).',
+			'Wayfarer\'s 2 passenger groups are due in Mu Herculis Port: 20 HT if it goes to Beta Hydri instead.',
+		]);
+		const here = offersCheck(game({ offers: [offer('TAU_CETI', 'Tau Ceti', 'FOOD', 'SELL', 9)], passengers: [toMu] }), ME);
+		assert.deepEqual(here.map(w => w.text), ['Wayfarer\'s 2 passenger groups are due in Mu Herculis Port: 20 HT if it stays at Tau Ceti instead.']);
+	});
+
+	it('says nothing when the passengers are due where the offer is, or a warehouse covers it', () => {
+		assert.deepEqual(offersCheck(game({ offers: [offer('MU_HERCULIS', 'Mu Herculis', 'FOOD', 'SELL', 9)], passengers: [toMu] }), ME)
+			.filter(w => w.text.includes('passenger')), []);
+		const stored = game({ offers: [offer('TAU_CETI', 'Tau Ceti', 'FOOD', 'SELL', 9)], passengers: [toMu],
+			warehouses: [{ system: 'TAU_CETI', systemName: 'Tau Ceti', cargo: { FOOD: 3 }, cargoUsed: 0, cargoSpaces: 20 }] });
+		assert.deepEqual(offersCheck(stored, ME), []);
 	});
 });

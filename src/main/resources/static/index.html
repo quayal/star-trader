@@ -189,6 +189,8 @@
 		/* R140: the Market screen. */
 		.holdings { display: flex; flex-wrap: wrap; gap: var(--space-group); margin: 0; padding: 0; list-style: none; }
 		.holding { padding: var(--space-group) var(--space-related); border: var(--border-width) solid var(--border-control); border-radius: var(--radius-control); background: var(--surface-page); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+		/* Creator, 2026-11-28: passengers due, a pending obligation, on a ship's chip and in the column of where they're due. */
+		.market-due { display: block; color: var(--status-warn); font-size: var(--text-caption); }
 		.holding[aria-pressed="true"], .market-filters [aria-pressed="true"] { border-color: var(--accent-selected); box-shadow: var(--glow-selected); }
 		.market__body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: var(--space-panel); align-items: start; }
 		.market__main { display: grid; gap: var(--space-panel); min-width: 0; }
@@ -5438,7 +5440,8 @@
 		$('market-holdings').replaceChildren(...chips.map(chip => {
 			const pressed = choice.place === chip.id;
 			const button = element('button', { class: 'holding', type: 'button', 'aria-pressed': String(pressed), 'data-place': chip.id, 'aria-describedby': 'market-outlets' },
-				chip.text, element('span', { class: 'muted' }, chip.kind === 'ship' ? (chip.canJump ? ' · can jump' : ' · stays') : ''));
+				chip.text, element('span', { class: 'muted' }, chip.kind === 'ship' ? (chip.canJump ? ' · can jump' : ' · stays') : ''),
+				...(chip.passengers ? [element('span', { class: 'market-due' }, chip.passengers)] : []));
 			button.addEventListener('click', () => chooseMarket({ place: pressed ? null : chip.id }));
 			button.addEventListener('mouseenter', () => previewHolding(chip.id));
 			button.addEventListener('focus', () => previewHolding(chip.id));
@@ -5455,7 +5458,8 @@
 				...columns.map(column => element('th', { scope: 'col', class: choice.system === column.id ? 'is-selected' : '' },
 					element('a', { class: 'link', href: systemLink(game.id, column.id) }, column.name),
 					element('span', { class: 'market-grid__sub' }, column.presence || ' '),
-					element('span', { class: 'market-grid__sub muted' }, column.reach))),
+					element('span', { class: 'market-grid__sub muted' }, column.reach),
+					...(column.passengers ? [element('span', { class: 'market-grid__sub market-due' }, column.passengers)] : []))),
 				element('th', { scope: 'col' }, 'Spread'))),
 			element('tbody', {}, ...rows.map(row => element('tr', {},
 				element('th', { scope: 'row', class: choice.goods === row.goods ? 'is-selected' : '' }, element('span', { class: `good good--${row.goods.toLowerCase()}` }, row.goods)),
