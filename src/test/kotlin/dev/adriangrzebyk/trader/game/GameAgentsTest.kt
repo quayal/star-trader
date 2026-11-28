@@ -1,5 +1,6 @@
 package dev.adriangrzebyk.trader.game
 
+import dev.adriangrzebyk.trader.board.OfferType
 import dev.adriangrzebyk.trader.board.StarSystem.MU_HERCULIS
 import dev.adriangrzebyk.trader.board.StarSystem.SIGMA_DRACONIS
 import dev.adriangrzebyk.trader.board.StarSystem.TAU_CETI
@@ -215,5 +216,22 @@ class GameAgentsTest {
 		val passed = asked.answerLimpy(KIM, false, FakeDice.twoD6(7))
 		assertThat(passed.turn!!.resolution!!.dictator).isNull()
 		assertThat(passed.turn!!.limpyUsedBy).isEmpty()
+	}
+
+	@Test
+	fun shouldNotAskLimpysOwnerAboutAGoodTheyPlacedAnOfferFor() {
+		// R108 (creator, 2026-11-28): Kim placed an offer for the first good, so Limpy can't make them its Dictator
+		val good = fixture.trading.turn!!.tradingQueue.first()
+		val limpy = fixture.with(fixture.trading, KIM) {
+			it.copy(agents = listOf(RecruitedAgent(Agent.LIMPY, AgentPosition.OnOwn(good.system, ShipLocation.PORT))))
+		}
+		val offered = limpy.copy(turn = limpy.turn!!.copy(offers = listOf(Offer(KIM, good.system, good.goods, OfferType.SELL, 9))))
+
+		val resolving = offered.resolveNextGood(KIM, FakeDice.twoD6(7))
+
+		assertThat(resolving.turn!!.limpyAsk).isNull()
+		assertThat(resolving.turn!!.limpyUsedBy).isEmpty()
+		assertThat(resolving.turn!!.resolution!!.good).isEqualTo(good)
+		assertThat(resolving.turn!!.resolution!!.dictator).isNull()
 	}
 }

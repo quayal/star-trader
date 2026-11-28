@@ -657,7 +657,8 @@ function goodFacts(game, playerId, good) {
  * What the Limpy ask (R108) weighs (creator, 2026-11-26: decide without leaving the screen), or null when [playerId] isn't
  * asked: `{ systemName, goods: [...] }`, the good asked about first (`now: true`), then the other goods still to resolve at
  * that system, each as [goodFacts] with every offer on it ([queueOffers]) and whether Limpy could take it later ([limpyCan]:
- * not when another player is its Dictator).
+ * not when another player is its Dictator, nor when the viewer placed an offer for it, creator 2026-11-28), with
+ * [limpyNot] saying why not.
  */
 export function limpyBriefing(game, playerId) {
 	const asked = game.you?.limpyAsk;
@@ -665,12 +666,15 @@ export function limpyBriefing(game, playerId) {
 		return null;
 	}
 	const later = queue(game).filter(good => good.system === asked.system && good.goods !== asked.goods);
-	const row = (good, now) => ({
-		...goodFacts(game, playerId, good),
-		now,
-		offers: queueOffers(game, good, playerId),
-		limpyCan: now || !game.players.some(player => player.id !== playerId && isDictatorOf(game, good, player.id)),
-	});
+	const limpyNot = good => (game.players.some(player => player.id !== playerId && isDictatorOf(game, good, player.id))
+		? 'another player is Dictator'
+		: publicOffers(game).some(offer => offer.playerId === playerId && offer.system === good.system && offer.goods === good.goods)
+			? 'you placed an offer for it'
+			: null);
+	const row = (good, now) => {
+		const not = now ? null : limpyNot(good);
+		return { ...goodFacts(game, playerId, good), now, offers: queueOffers(game, good, playerId), limpyCan: not === null, limpyNot: not };
+	};
 	return { systemName: asked.systemName, goods: [row(asked, true), ...later.map(good => row(good, false))] };
 }
 
