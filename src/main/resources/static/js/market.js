@@ -30,13 +30,15 @@ function systemName(game, systemId) {
 
 /**
  * The viewer's ships, public position joined with their private load: `{ name, system, systemName, location, cargo,
- * free, canJump, chances }`. A ship can still jump this turn unless it's in the yard or on an expedition.
+ * free, canJump, chances, passengers }`. A ship can still jump this turn unless it's in the yard or on an expedition.
+ * [passengers] are its groups aboard (`you.passengerGroups`: `{ to, toName, groups, penalty }`), all due this turn (R125).
  */
 function ownShips(game, viewerId) {
 	const yours = Object.fromEntries((game.you?.ships ?? []).map(ship => [ship.name, ship]));
 	const away = new Set((game.you?.expeditions ?? []).map(expedition => expedition.ship));
 	const jumped = game.turn?.jumpedShips ?? [];
 	const jumpsLeft = ['BIDDING', 'INITIATIVE', 'NEWS', 'JUMPS'].includes(game.turn?.phase);
+	const groups = game.you?.passengerGroups ?? [];
 	return (me(game, viewerId)?.ships ?? []).filter(ship => yours[ship.name]).map(ship => {
 		const own = yours[ship.name];
 		return {
@@ -49,8 +51,26 @@ function ownShips(game, viewerId) {
 			spaces: own.cargoSpaces,
 			canJump: jumpsLeft && ship.location !== 'SHIPYARD' && !away.has(ship.name) && !jumped.includes(ship.name),
 			chances: own.jumpChances ?? {},
+			passengers: groups.filter(group => group.ship === ship.name),
 		};
 	});
+}
+
+function groupsText(groups) {
+	return `${groups} passenger ${groups === 1 ? 'group' : 'groups'}`;
+}
+
+/**
+ * [ship]'s passengers due anywhere but [systemId] (creator, 2026-11-28), totalled: `{ groups, penalty, toName }`, the
+ * first destination named; null when none are.
+ */
+function passengersElsewhere(ship, systemId) {
+	const away = ship.passengers.filter(group => group.to !== systemId);
+	return away.length ? {
+		groups: away.reduce((sum, group) => sum + group.groups, 0),
+		penalty: away.reduce((sum, group) => sum + group.penalty, 0),
+		toName: away[0].toName,
+	} : null;
 }
 
 function warehouses(game) {
@@ -77,8 +97,10 @@ function goodsText(cargo) {
 }
 
 /**
- * The holdings strip (criterion 11): one chip per ship and warehouse, `{ id, kind, name, system, text, canJump }`, e.g.
- * "Wayfarer · Tau Ceti Port · FOOD 6, ISO 2 · free 0/8". [id] is `ship:<name>` or `warehouse:<system>`.
+ * The holdings strip (criterion 11): one chip per ship and warehouse, `{ id, kind, name, system, text, canJump,
+ * passengers }`, e.g. "Wayfarer · Tau Ceti Port · FOOD 6, ISO 2 · free 0/8". [id] is `ship:<name>` or
+ * `warehouse:<system>`. [passengers] says where a ship's passengers are due and what missing them costs, '' with none
+ * (creator, 2026-11-28).
  */
 export function holdings(game, viewerId) {
 	const ships = ownShips(game, viewerId).map(ship => ({
@@ -88,6 +110,7 @@ export function holdings(game, viewerId) {
 		system: ship.system,
 		text: `${ship.name} · ${ship.systemName} ${LOCATION_NAMES[ship.location] ?? ship.location} · ${goodsText(ship.cargo)} · free ${ship.free}/${ship.spaces}`,
 		canJump: ship.canJump,
+		passengers: ship.passengers.map(group => `${groupsText(group.groups)} due in ${group.toName} Port (${group.penalty} HT if missed)`).join('; '),
 	}));
 	const stores = warehouses(game).map(warehouse => ({
 		id: `warehouse:${warehouse.system}`,
@@ -96,14 +119,16 @@ export function holdings(game, viewerId) {
 		system: warehouse.system,
 		text: `Warehouse · ${warehouse.systemName} · ${goodsText(warehouse.cargo)} · free ${warehouse.free}/${warehouse.spaces}`,
 		canJump: false,
+		passengers: '',
 	}));
 	return [...ships, ...stores];
 }
 
 /**
- * One column per system (criterion 5): `{ id, name, presence, here, reach }`. [presence] names what's
+ * One column per system (criterion 5): `{ id, name, presence, here, reach, passengers }`. [presence] names what's
  * there now ("Wayfarer (Port), warehouse 12/20"); [reach] is "here", the best jump chance of a ship that can still jump
- * ("reach 83% (Wayfarer)"), or "—".
+ * ("reach 83% (Wayfarer)"), or "—"; [passengers] whose passenger groups are due in its Port ("Passengers due: Wayfarer
+ * 3"), or '' (creator, 2026-11-28).
  */
 export function marketColumns(game, viewerId) {
 	const ships = ownShips(game, viewerId);
@@ -117,12 +142,15 @@ export function marketColumns(game, viewerId) {
 		].join(', ');
 		const best = reachers(ships, system.id)[0];
 		const here = there.length > 0 || Boolean(store);
+		const due = ships.map(ship => [ship.name, ship.passengers.filter(group => group.to === system.id).reduce((sum, group) => sum + group.groups, 0)])
+			.filter(([, groups]) => groups > 0);
 		return {
 			id: system.id,
 			name: system.name,
 			presence,
 			here,
 			reach: here ? 'here' : best ? `reach ${best.percent}% (${best.ship.name})` : '—',
+			passengers: due.length ? `Passengers due: ${due.map(([name, groups]) => `${name} ${groups}`).join(', ')}` : '',
 		};
 	});
 }
@@ -302,6 +330,16 @@ export function offersCheck(game, viewerId) {
 		if (offer.type === 'BUY' && SPACE_GOODS.includes(offer.goods) && (present(offer.system) || reach.length)
 			&& freeAt(ships, stores, offer.system) === 0 && !reach.some(r => r.ship.free > 0)) {
 			warnings.push({ ...about, text: `No free space can reach ${name}; overflow is lost (R16).` });
+		}
+		// Creator, 2026-11-28: a ship whose passengers are due elsewhere can't be here without paying for them.
+		const ashore = stores.some(w => w.system === offer.system);
+		const there = ships.filter(ship => ship.system === offer.system);
+		const covering = [...there, ...reach.map(r => r.ship)];
+		const bound = covering.map(ship => passengersElsewhere(ship, offer.system));
+		if (!ashore && covering.length && bound.every(Boolean)) {
+			const [ship, owed] = [covering[0], bound[0]];
+			warnings.push({ ...about, text: `${ship.name}'s ${groupsText(owed.groups)} ${owed.groups === 1 ? 'is' : 'are'} due in ${owed.toName} Port: `
+				+ `${owed.penalty} HT if it ${there.includes(ship) ? 'stays at' : 'goes to'} ${name} instead.` });
 		}
 	}
 	const places = [...new Set(offers.map(offer => offer.system))];
