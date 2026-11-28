@@ -13,6 +13,9 @@ import {
 	BUY_IN_INVESTMENT_TEXT,
 	canBuy,
 	collectDefaults,
+	collectRebalance,
+	collectSplit,
+	COLLECT_LEAVE_LABEL,
 	collectFactories,
 	collectHeading,
 	collectKey,
@@ -199,6 +202,25 @@ describe('collectDefaults', () => {
 	});
 });
 
+describe('the collect sliders (creator, 2026-11-28: sliders wherever goods are split)', () => {
+	it('starts from the defaults, with what nothing holds on the last row, left behind', () => {
+		assert.deepEqual(collectSplit(iso), [4, 2, 0]);
+		assert.deepEqual(collectSplit({ ...iso, units: 20 }), [4, 10, 6]);
+		assert.deepEqual(collectSplit(chips), [8, 0]);
+		assert.equal(COLLECT_LEAVE_LABEL, 'Leave behind (lost)');
+	});
+
+	it('keeps the rows adding up to the output: a lowered place gives to free space, then leaves it behind', () => {
+		assert.deepEqual(collectRebalance(iso, [4, 2, 0], 0, 1), [1, 5, 0]);
+		assert.deepEqual(collectRebalance(chips, [8, 0], 0, 3), [3, 5]);
+		assert.deepEqual(collectRebalance(iso, [4, 2, 0], 2, 3), [3, 0, 3]);
+	});
+
+	it('takes what a raised place needs from what is left behind first', () => {
+		assert.deepEqual(collectRebalance({ ...iso, units: 20 }, [4, 10, 6], 0, 8), [8, 10, 2]);
+	});
+});
+
 describe('collectLoss and collectWarning (S03-3, S03-4)', () => {
 	it('loses nothing when everything fits', () => {
 		assert.deepEqual(collectLoss(iso, [4, 2]), { unplaced: 0, overflow: 0 });
@@ -212,14 +234,14 @@ describe('collectLoss and collectWarning (S03-3, S03-4)', () => {
 
 	it('counts units left out as lost', () => {
 		assert.deepEqual(collectLoss(iso, [1, 0]), { unplaced: 5, overflow: 0 });
-		assert.equal(collectWarning([iso], [[1, 0]]), '5 ISO at Tau Ceti will be lost (5 not placed).');
+		assert.equal(collectWarning([iso], [[1, 0]]), '5 ISO at Tau Ceti will be lost (5 left behind).');
 	});
 
 	it('names both reasons and every factory that loses something', () => {
 		assert.equal(collectWarning([iso, chips], [[6, 0], [3]]),
-			"2 ISO at Tau Ceti will be lost (2 won't fit). 5 CHIPS at Mu Herculis will be lost (5 not placed).");
+			"2 ISO at Tau Ceti will be lost (2 won't fit). 5 CHIPS at Mu Herculis will be lost (5 left behind).");
 		// 5 in a warehouse with 4 free: 1 doesn't fit, and 1 of the 6 isn't placed at all
-		assert.equal(collectWarning([iso], [[5, 0]]), "2 ISO at Tau Ceti will be lost (1 won't fit, 1 not placed).");
+		assert.equal(collectWarning([iso], [[5, 0]]), "2 ISO at Tau Ceti will be lost (1 won't fit, 1 left behind).");
 	});
 
 	it('says all of it is lost when the player has nowhere there to keep CHIPS or FOOD', () => {

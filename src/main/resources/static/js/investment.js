@@ -4,6 +4,8 @@
  * `turn.doneInvesting` is the public list of players' ids who signalled done (D09); nothing private is needed.
  */
 
+import { rebalanceSplit } from './trading.js';
+
 export const DONE_INVESTING_BUTTON = "I'm done investing";
 /** S01-2: shown in place of the button once the player has signalled done. */
 export const DONE_INVESTING_TEXT = 'You signalled done investing';
@@ -102,6 +104,38 @@ export function collectDefaults(factory) {
 	});
 }
 
+/** The collect form's last slider row: what the player chooses not to keep (creator, 2026-11-28). */
+export const COLLECT_LEAVE_LABEL = 'Leave behind (lost)';
+
+/**
+ * A factory's slider rows in the shape Trading's linked sliders use (`rebalanceSplit`): its destinations, each with room
+ * for its free space (all the output for CHIPS and FOOD), then the left-behind row, with room for all of it.
+ */
+function collectPlaces(factory) {
+	return {
+		type: 'BUY',
+		ships: [...factory.destinations.map(d => ({ free: d.freeSpaces ?? factory.units })), { free: factory.units }],
+	};
+}
+
+/**
+ * The collect sliders' start (creator, 2026-11-28: sliders wherever goods are split): [collectDefaults] per destination,
+ * then what nothing holds, on the left-behind row. They always add up to the factory's output.
+ */
+export function collectSplit(factory) {
+	const placed = collectDefaults(factory);
+	return [...placed, factory.units - placed.reduce((sum, units) => sum + units, 0)];
+}
+
+/**
+ * The collect sliders after the player moves row [index] to [value]: linked, as Trading's are, so they keep adding up to
+ * the output. A lowered row's units go to another destination's free space first, then are left behind; a raised row
+ * takes from what's left behind first.
+ */
+export function collectRebalance(factory, split, index, value) {
+	return rebalanceSplit(collectPlaces(factory), factory.units, split, index, value);
+}
+
 /** How many units of [factory] are lost for [amounts] (a number per destination): the ones not placed, and the ones over a destination's free space (S03-3). */
 export function collectLoss(factory, amounts) {
 	const placed = amounts.reduce((sum, units) => sum + units, 0);
@@ -123,7 +157,7 @@ export function collectWarning(factories, amounts) {
 		if (unplaced + overflow === 0) {
 			return '';
 		}
-		const reasons = [overflow > 0 ? `${overflow} won't fit` : '', unplaced > 0 ? `${unplaced} not placed` : ''].filter(Boolean).join(', ');
+		const reasons = [overflow > 0 ? `${overflow} won't fit` : '', unplaced > 0 ? `${unplaced} left behind` : ''].filter(Boolean).join(', ');
 		return `${unplaced + overflow} ${factory.goods} at ${factory.systemName} will be lost (${reasons}).`;
 	}).filter(Boolean).join(' ');
 }
