@@ -576,12 +576,12 @@ data class Turn(
 		return copy(limpyAsk = null, limpyUsedBy = if (used) limpyUsedBy + asked else limpyUsedBy)
 	}
 
-	/** Whether [email] has used Limpy this turn: one good a turn (R108). */
-	fun hasUsedLimpy(email: String): Boolean = email in limpyUsedBy
-
-	/** This turn without [email]'s own offer on [good] (R108): acting as its Dictator replaces it. */
-	fun withoutOfferOf(email: String, good: MarketGood): Turn =
-		copy(offers = offers.filterNot { it.playerEmail == email && it.system == good.system && it.goods == good.goods })
+	/**
+	 * Whether Limpy's owner [email] may be asked to act as Dictator of [good] (R108): not after using him this turn (one
+	 * good a turn), and not for a good they placed an offer for, buy or sell: a Dictator never writes an offer in Bidding
+	 * (R38), so writing one gave Limpy up for that good (creator, 2026-11-28).
+	 */
+	fun mayAskLimpy(email: String, good: MarketGood): Boolean = email !in limpyUsedBy && offers.none { it.isOf(email, good) }
 
 	/** Refuses anything but Investment: before it, it hasn't started, and once it has closed the turn has moved on (A04). */
 	fun requireInvesting() {

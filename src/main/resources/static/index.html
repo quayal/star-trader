@@ -3124,7 +3124,7 @@
 		const briefing = limpyBriefing(game, viewerId);
 		drawOnce('limpy-goods', JSON.stringify(briefing), () => (briefing?.goods ?? []).map(good => element('tr', { class: good.now ? 'limpy-now' : '' },
 			element('th', { scope: 'row' }, element('span', { class: `good good--${good.goods.toLowerCase()}` }, good.goods),
-				good.now ? element('span', { class: 'muted' }, ' (now)') : good.limpyCan ? '' : element('span', { class: 'muted' }, ' (another player is Dictator: not for Limpy)')),
+				good.now ? element('span', { class: 'muted' }, ' (now)') : good.limpyCan ? '' : element('span', { class: 'muted' }, ` (${good.limpyNot}: not for Limpy)`)),
 			element('td', { class: 'num' }, good.price === null ? '\u2014' : `${good.price} HT`),
 			element('td', {}, ...(good.level ? [`${good.indicator.replace('S/D ', '')} `, levelLabel(good.level)] : ['\u2014'])),
 			element('td', { class: 'num' }, `${good.units} u`),
