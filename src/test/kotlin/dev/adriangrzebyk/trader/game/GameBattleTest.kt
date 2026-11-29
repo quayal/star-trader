@@ -34,7 +34,7 @@ class GameBattleTest {
 	// Mu Herculis; Kim's Bright Reach at Sigma Draconis and Corvid at Epsilon Eridani. All starting Clarinets: weapons 6
 	// (rockets 5, from Light weapons only), shields 2, intercept 2, class B. Turn order: Grace, Ada, Kim (see GameShipJumpTest).
 	private val jumping = Game.lobby("game-1", 3, ada).addPlayer(grace).addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

@@ -29,7 +29,7 @@ class GamePriceAndWholesaleTest {
 	private val trading = Game.lobby("game-1", 3, ada)
 		.addPlayer(grace)
 		.addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

@@ -19,7 +19,7 @@ class GameOfferTest {
 	private val creator = Player.newcomer("creator@example.com", "Ada", "Orion Freight")
 	private val joiner = Player.newcomer("joiner@example.com", "Grace", "Vega Lines")
 	private val lobby = Game.lobby("game-1", 2, creator).addPlayer(joiner)
-	private val started = lobby.start("creator@example.com", START_DICE).let {
+	private val started = lobby.start("creator@example.com").let {
 		StartingShips(
 			FakeStartingSystemPicker(
 				TAU_CETI to BETA_HYDRI,

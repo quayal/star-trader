@@ -19,7 +19,6 @@ import dev.adriangrzebyk.trader.game.PassengerGroup
 import dev.adriangrzebyk.trader.game.Player
 import dev.adriangrzebyk.trader.game.PositionRoll
 import dev.adriangrzebyk.trader.game.Resolution
-import dev.adriangrzebyk.trader.game.START_DICE
 import dev.adriangrzebyk.trader.game.StartingShips
 import dev.adriangrzebyk.trader.game.Trade
 import dev.adriangrzebyk.trader.game.Warehouse
@@ -31,7 +30,7 @@ class GameResponseDtoTest {
 
 	private val started = Game.lobby("game-1", 20, Player.newcomer("host@example.com", "Ada", "Orion Freight"))
 		.addPlayer(Player.newcomer("guest@example.com", "Grace", "Vega Lines"))
-		.start("host@example.com", START_DICE).let {
+		.start("host@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					StarSystem.TAU_CETI to StarSystem.BETA_HYDRI,

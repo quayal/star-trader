@@ -19,7 +19,7 @@ class CargoServiceTest {
 
 	/** The creator's Wayfarer is in port at Tau Ceti, where they have a one-block warehouse holding 6 ISO. */
 	private val started = Game.lobby("game-1", 20, creator).addPlayer(joiner)
-		.start("creator@example.com", START_DICE).let {
+		.start("creator@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

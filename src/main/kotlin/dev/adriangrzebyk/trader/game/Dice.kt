@@ -12,7 +12,7 @@ interface Dice {
 	/** A d6: 1 to 6. Interception adds one to each side (R70); a salvo rolls one and a rocket salvo that hits one more to destroy (R75). */
 	fun d6(): Int
 
-	/** A d3: 1 to 3. Each player starts with 3 + d3 connection points to place (R82). */
+	/** A d3: 1 to 3. News draws this many tip-offs (R109). */
 	fun d3(): Int
 
 	/** A die with [faces] faces: 1 to [faces]. A recruited agent is drawn at random from those left in the pool (R103). */

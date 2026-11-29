@@ -17,7 +17,7 @@ class OpenGamesServiceTest {
 		gameStore.create(Game.lobby("b-asked", 20, other).requestToJoin(viewer))
 		gameStore.create(Game.lobby("c-mine", 20, viewer))
 		gameStore.create(
-			Game.lobby("d-started", 20, other).addPlayer(viewer).start(other.email, START_DICE).let {
+			Game.lobby("d-started", 20, other).addPlayer(viewer).start(other.email).let {
 				StartingShips(
 					FakeStartingSystemPicker(
 						StarSystem.TAU_CETI to StarSystem.BETA_HYDRI,

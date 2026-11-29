@@ -92,7 +92,7 @@ class GameJoinRequestsTest {
 	@Test
 	fun shouldDropWaitingRequestsWhenTheGameStartsAndRefuseNewOnes() {
 		val started = lobby.addPlayer(bo).requestToJoin(ada)
-			.start(creator.email, START_DICE).let {
+			.start(creator.email).let {
 				StartingShips(FakeStartingSystemPicker(TAU_CETI to BETA_HYDRI, GAMMA_LEPORIS to MU_HERCULIS)).placedIn(it)
 			}
 

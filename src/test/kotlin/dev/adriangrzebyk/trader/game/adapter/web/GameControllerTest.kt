@@ -434,7 +434,7 @@ class GameControllerTest {
 
 	@Test
 	fun shouldGateTurnOneBiddingOnPlacingTheStartingConnectionPoints() {
-		// R82, E12-S01: 3 + d3 points each, public, placed once in turn 1's Bidding before done
+		// R82, E12-S01: 7 points each, public, placed once in turn 1's Bidding before done
 		val creatorToken = signIn("connections-host@example.com")
 		val joinerToken = signIn("connections-guest@example.com", "Grace", "Grace Freight")
 		val game = createdGame(creatorToken)
@@ -442,7 +442,7 @@ class GameControllerTest {
 		val started = startGame(creatorToken, game.id).expectStatus().isOk
 			.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
 		val points = started.players.first().connectionPoints
-		assertThat(points).isBetween(4, 6)
+		assertThat(points).isEqualTo(7)
 		assertThat(started.players.first().connections).isEqualTo(ConnectionsResponseDto(0, 0, 0))
 
 		signalDone(creatorToken, game.id)

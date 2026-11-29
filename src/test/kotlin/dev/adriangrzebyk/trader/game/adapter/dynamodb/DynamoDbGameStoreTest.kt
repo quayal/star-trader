@@ -9,7 +9,6 @@ import dev.adriangrzebyk.trader.game.GameStatus
 import dev.adriangrzebyk.trader.game.InvalidGameOperationException
 import dev.adriangrzebyk.trader.game.LogEntry
 import dev.adriangrzebyk.trader.game.Player
-import dev.adriangrzebyk.trader.game.START_DICE
 import dev.adriangrzebyk.trader.game.StartingShips
 import dev.adriangrzebyk.trader.game.TurnPhase
 import dev.adriangrzebyk.trader.game.adapter.random.RandomDice
@@ -86,7 +85,7 @@ class DynamoDbGameStoreTest {
 			StarSystem.GAMMA_LEPORIS to StarSystem.MU_HERCULIS
 		)
 		val started = store.update("game-1") {
-			it.start(creator.email, START_DICE).let { StartingShips(picker).placedIn(it) }.let { ConnectionsPlaced(it).byEveryone() }
+			it.start(creator.email).let { StartingShips(picker).placedIn(it) }.let { ConnectionsPlaced(it).byEveryone() }
 		}
 
 		DynamoDbLocal.client().use { freshClient ->
@@ -168,7 +167,7 @@ class DynamoDbGameStoreTest {
 		val full = (2..6).fold(game) { lobby, n -> lobby.addPlayer(Player.newcomer("p$n@example.com", "P$n", "Corp $n")) }
 		val pairs = List(6) { StarSystem.TAU_CETI to StarSystem.BETA_HYDRI }.toTypedArray()
 		store.create(
-			full.start("creator@example.com", START_DICE).let {
+			full.start("creator@example.com").let {
 				StartingShips(FakeStartingSystemPicker(*pairs)).placedIn(it)
 			}.let { ConnectionsPlaced(it).byEveryone() }
 		)
@@ -199,7 +198,7 @@ class DynamoDbGameStoreTest {
 		store.create(game)
 		store.update("game-1") { it.addPlayer(Player.newcomer("joiner@example.com", "Joiner", "Joiner Corp")) }
 		return store.update("game-1") {
-			it.start(creator.email, START_DICE).let { StartingShips(picker).placedIn(it) }.let { ConnectionsPlaced(it).byEveryone() }
+			it.start(creator.email).let { StartingShips(picker).placedIn(it) }.let { ConnectionsPlaced(it).byEveryone() }
 		}
 	}
 

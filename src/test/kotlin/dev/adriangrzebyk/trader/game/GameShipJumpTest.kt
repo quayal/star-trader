@@ -20,7 +20,7 @@ class GameShipJumpTest {
 	// Ships: Ada's Wayfarer at Tau Ceti and Lantern at Beta Hydri; Grace's Meridian at Gamma Leporis and Halcyon at
 	// Mu Herculis; Kim's Bright Reach at Sigma Draconis and Corvid at Epsilon Eridani.
 	private val started = Game.lobby("game-1", 3, ada).addPlayer(grace).addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

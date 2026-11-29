@@ -134,11 +134,11 @@ data class Game(
 	fun logAfter(count: Int): List<LogEntry> = if (count in 0..log.size) log.drop(count) else log
 
 	/**
-	 * Closes joining and sets every player up (R40, R41, R132): 300 HT and 3 + d3 connection points from [dice] to place
-	 * in turn 1's Bidding (R82), each roll logged, and a ship they name and place there too ([placeStartingShip]); then turn 1
-	 * Bidding. Only the creator may start, once, with 2+ players.
+	 * Closes joining and sets every player up (R40, R41, R132): 300 HT and the same 7 connection points to place in turn 1's
+	 * Bidding (R82), and a ship they name and place there too ([placeStartingShip]); then turn 1 Bidding. Only the creator
+	 * may start, once, with 2+ players.
 	 */
-	fun start(callerEmail: String, dice: Dice): Game {
+	fun start(callerEmail: String): Game {
 		if (callerEmail != creatorEmail) {
 			throw NotTheCreatorException()
 		}
@@ -149,17 +149,12 @@ data class Game(
 			throw InvalidGameOperationException("At least $MIN_PLAYERS_TO_START players are needed to start")
 		}
 
-		val setUp = players.map { player ->
-			val roll = dice.d3()
-			player.startWith(STARTING_MONEY, emptyList(), Connections.BASE_STARTING_POINTS + roll) to roll
-		}
 		return copy(
 			status = GameStatus.RUNNING,
-			players = setUp.map { it.first },
+			players = players.map { it.startWith(STARTING_MONEY, emptyList(), Connections.STARTING_POINTS) },
 			joinRequests = emptyList(), // R120: joining closes at the start
 			turn = Turn.bidding(1),
-			log = log + LogEntry.event(1, "Game started: ${setUp.size} players, $turns turns") +
-				setUp.map { (player, roll) -> LogEntry.event(1, player.connectionPointsRolledLog(roll)) }
+			log = log + LogEntry.event(1, "Game started: ${players.size} players, $turns turns")
 		)
 	}
 

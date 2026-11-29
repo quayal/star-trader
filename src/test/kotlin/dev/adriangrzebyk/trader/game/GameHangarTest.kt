@@ -25,7 +25,7 @@ class GameHangarTest {
 
 	// As GameLandingTest: Grace jumps first; Meridian is at Gamma Leporis, Halcyon at Mu Herculis.
 	private val jumping = Game.lobby("game-1", 3, ada).addPlayer(graceAsPlayer).addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

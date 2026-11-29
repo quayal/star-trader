@@ -18,7 +18,7 @@ class GameMoveCargoTest {
 
 	/** Ada's Wayfarer starts in port at Tau Ceti (R40); she has a one-block warehouse there holding 6 ISO. */
 	private val bidding = withWarehouseFor(
-		lobby.start("ada@example.com", START_DICE).let {
+		lobby.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

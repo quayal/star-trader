@@ -42,20 +42,6 @@ class FakeDice(
 			override fun oneOf(faces: Int): Int = error("FakeDice.everyTwoD6 has no oneOf rolls")
 		}
 
-		/** Every d3 is [roll], however many are taken: for starting a game (R82). */
-		fun everyD3(roll: Int): Dice = object : Dice {
-			override fun twoD6(): Int = error("FakeDice.everyD3 has no 2d6 rolls")
-
-			override fun d6(): Int = error("FakeDice.everyD3 has no d6 rolls")
-
-			override fun d3(): Int = roll
-
-			override fun oneOf(faces: Int): Int = error("FakeDice.everyD3 has no oneOf rolls")
-		}
-
-		/** Only d3 rolls: for the starting connection points (R82), one per player in join order. */
-		fun d3(vararg rolls: Int) = FakeDice(emptyList(), emptyList(), rolls.toList())
-
 		/** Only d6 rolls: for interception (R70). */
 		fun d6(vararg rolls: Int) = FakeDice(emptyList(), rolls.toList())
 
@@ -66,12 +52,6 @@ class FakeDice(
 
 /** Dice whose every 2d6 is a 2, so every jump succeeds (R68): for tests about anything but the jump roll. */
 val JUMPS_SUCCEED: Dice = FakeDice.everyTwoD6(2)
-
-/**
- * Dice for starting a game in tests about anything else: every d3 a 3, so each player has 6 connection points to place
- * (R82), which [ConnectionsPlaced] places.
- */
-val START_DICE: Dice = FakeDice.everyD3(3)
 
 /**
  * Dice for the last turn-order pick, which opens News (R109): a test game starts with no tip-offs ([Game.lobby]), so the

@@ -19,7 +19,7 @@ class GameTurnOrderTest {
 
 	// Nobody bids; d2 rolls in join order put Kim (2) first, then a tie of Ada and Grace (1) rerolled: Grace 2, Ada 1.
 	private val shipJumps = Game.lobby("game-1", 3, ada).addPlayer(grace).addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,
@@ -80,7 +80,7 @@ class GameTurnOrderTest {
 	@Test
 	fun shouldGiveTheSecondOfTwoPlayersTheOtherPlaceAtOnce() {
 		val two = Game.lobby("game-2", 3, ada).addPlayer(grace)
-			.start("ada@example.com", START_DICE).let {
+			.start("ada@example.com").let {
 				StartingShips(FakeStartingSystemPicker(TAU_CETI to BETA_HYDRI, GAMMA_LEPORIS to MU_HERCULIS)).placedIn(it)
 			}.let {
 				ConnectionsPlaced(it).byEveryone()
@@ -122,7 +122,7 @@ class GameTurnOrderTest {
 	@Test
 	fun shouldRefuseAPickOutsideShipJumps() {
 		val bidding = Game.lobby("game-3", 3, ada).addPlayer(grace)
-			.start("ada@example.com", START_DICE).let {
+			.start("ada@example.com").let {
 				StartingShips(FakeStartingSystemPicker(TAU_CETI to BETA_HYDRI, GAMMA_LEPORIS to MU_HERCULIS)).placedIn(it)
 			}.let {
 				ConnectionsPlaced(it).byEveryone()
