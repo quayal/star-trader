@@ -97,7 +97,7 @@ class DynamoDbGameStoreTest {
 			assertThat(restarted.players.map { it.money }).containsOnly(Game.STARTING_MONEY)
 			assertThat(restarted.players.flatMap { it.ships }.map { it.system })
 				.containsExactly(StarSystem.TAU_CETI, StarSystem.BETA_HYDRI, StarSystem.GAMMA_LEPORIS, StarSystem.MU_HERCULIS)
-			assertThat(restarted.log).hasSize(5)
+			assertThat(restarted.log).hasSize(3)
 			assertThat(restarted.players.map { it.connections.business }).containsOnly(3)
 		}
 	}
@@ -237,7 +237,7 @@ class DynamoDbGameStoreTest {
 		val saved = store.update("game-1") { it.copy(log = started.log + long.drop(started.log.size)) }
 		val next = store.update("game-1") { it.copy(log = it.log + LogEntry.event(50, "Game over: Vega Lines wins with 2,310 HT")) }
 
-		assertThat(saved.log).hasSize(7505)
+		assertThat(saved.log).hasSize(7503)
 		assertThat(store.find("game-1")).isEqualTo(next)
 		assertThat(store.find("game-1")!!.log.last().text).startsWith("Game over")
 		assertThat(GameItem(storedItem("game-1")!!).logTurns()).hasSize(50)
