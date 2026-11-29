@@ -1341,19 +1341,14 @@ data class Player(
 	}
 
 	/**
-	 * Refuses a new agent's [start] unless it's aboard one of this player's ships out of the yard, or on its own in the Port
-	 * or on the Planet of a system where they have a ship or a warehouse (R103).
+	 * Refuses a new agent's [start] aboard a ship that isn't one of this player's or is in the yard (R103). On its own, it may
+	 * start in the Port or on the Planet of any system, without a ship or warehouse there (creator, 2026-11-29).
 	 */
 	fun checkAgentStart(start: AgentPosition) {
-		when (start) {
-			is AgentPosition.Aboard -> {
-				val ship = ship(start.shipName)
-				if (ship == null || ship.isInShipyard()) {
-					throw InvalidAgentException("Choose one of your ships out of the shipyard.")
-				}
-			}
-			is AgentPosition.OnOwn -> if (ships.none { it.system == start.system && !it.isInShipyard() } && warehouseAt(start.system) == null) {
-				throw InvalidAgentException("You need a ship or a warehouse at ${start.system.displayName}.")
+		if (start is AgentPosition.Aboard) {
+			val ship = ship(start.shipName)
+			if (ship == null || ship.isInShipyard()) {
+				throw InvalidAgentException("Choose one of your ships out of the shipyard.")
 			}
 		}
 	}

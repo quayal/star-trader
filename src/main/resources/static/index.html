@@ -6800,12 +6800,9 @@
 			setActionMessage('agents-message', amount.error, true);
 			return;
 		}
-		// Playtest 2026-11-21: the agent joins at a first valid place, and the place dialog then asks where he starts.
+		// Playtest 2026-11-21: the agent joins at a first valid place, and the place dialog then asks where he starts. Any
+		// system's Port is one (creator, 2026-11-29), so there always is one.
 		const start = agentStarts(lastGame)[0];
-		if (!start) {
-			setActionMessage('agents-message', 'You need a ship out of the shipyard or a warehouse for an agent to start at.', true);
-			return;
-		}
 		const before = (lastGame.you?.agents ?? []).length;
 		const game = await gameAction('agents/recruit', { amount: amount.amount, ...start.body }, 'agents-message', joined => {
 			const agents = joined.you?.agents ?? [];

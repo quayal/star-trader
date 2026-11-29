@@ -50,8 +50,17 @@ class GameAgentsTest {
 
 		assertThat(fixture.playerOf(placed, KIM).agents).containsExactly(RecruitedAgent(Agent.NOVAK, planet))
 		assertThatThrownBy { placed.placeNewAgent(KIM, Agent.NOVAK, aboard) }.hasMessage("Novak has already started: move him like any agent.")
-		assertThatThrownBy { recruited.placeNewAgent(KIM, Agent.NOVAK, AgentPosition.OnOwn(MU_HERCULIS, ShipLocation.PORT)) }
-			.hasMessage("You need a ship or a warehouse at Mu Herculis.")
+	}
+
+	@Test
+	fun shouldStartANewAgentOnItsOwnAtAnySystemWithoutAShipOrWarehouseThere() {
+		// R103 (creator, 2026-11-29): Kim has neither a ship nor a warehouse at Mu Herculis or Sigma Draconis
+		val recruited = game.recruitAgent(KIM, 35, AgentPosition.OnOwn(SIGMA_DRACONIS, ShipLocation.PORT), recruitDice(7))
+		val muHerculis = AgentPosition.OnOwn(MU_HERCULIS, ShipLocation.PLANET)
+
+		val placed = recruited.placeNewAgent(KIM, Agent.NOVAK, muHerculis)
+
+		assertThat(fixture.playerOf(placed, KIM).agents).containsExactly(RecruitedAgent(Agent.NOVAK, muHerculis))
 	}
 
 	@Test
@@ -64,12 +73,12 @@ class GameAgentsTest {
 	}
 
 	@Test
-	fun shouldRefuseAPaymentOutsideTenToSixtyOrAStartWithoutAShipOrWarehouse() {
+	fun shouldRefuseAPaymentOutsideTenToSixtyOrAShipNotTheirsOrInTheYard() {
 		assertThatThrownBy { game.recruitAgent(KIM, 61, aboard, recruitDice(2)) }
 			.isInstanceOf(InvalidAgentException::class.java)
 			.hasMessage("Pay a whole number from 10 to 60 HT.")
-		assertThatThrownBy { game.recruitAgent(KIM, 30, AgentPosition.OnOwn(SIGMA_DRACONIS, ShipLocation.PORT), recruitDice(2)) }
-			.hasMessage("You need a ship or a warehouse at Sigma Draconis.")
+		assertThatThrownBy { game.recruitAgent(KIM, 30, AgentPosition.Aboard("Wayfarer"), recruitDice(2)) }
+			.hasMessage("Choose one of your ships out of the shipyard.")
 		assertThatThrownBy { game.recruitAgent(ADA, 30, AgentPosition.Aboard("Wayfarer"), recruitDice(2)) }
 			.isInstanceOf(NotYourTurnException::class.java)
 	}

@@ -150,7 +150,7 @@ describe('agents (R103–R106)', () => {
 		assert.deepEqual(validateRecruit(' 35 '), { amount: 35 });
 	});
 
-	it('starts aboard a ship out of the yard or where the player has one', () => {
+	it('starts aboard a ship out of the yard, or on its own at any system (creator, 2026-11-29)', () => {
 		const mine = game({ you: { id: ME, warehouses: [] } });
 		mine.players[0].ships = [
 			{ name: 'Wayfarer', system: 'TAU_CETI', systemName: 'Tau Ceti', location: 'PORT' },
@@ -160,6 +160,8 @@ describe('agents (R103–R106)', () => {
 			'Aboard Wayfarer (Tau Ceti)',
 			'On its own: Port at Tau Ceti',
 			'On its own: Planet at Tau Ceti',
+			'On its own: Port at Mu Herculis',
+			'On its own: Planet at Mu Herculis',
 		]);
 	});
 
