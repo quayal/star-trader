@@ -17,7 +17,7 @@ class OpportunityGame {
 	val started: Game = Game.lobby("game-1", 20, Player.newcomer(ADA, "Ada", "Orion Freight"))
 		.addPlayer(Player.newcomer(GRACE, "Grace", "Vega Lines"))
 		.addPlayer(Player.newcomer(KIM, "Kim", "Kessler Cargo"))
-		.start(ADA, START_DICE).let {
+		.start(ADA).let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					GAMMA_LEPORIS to MU_HERCULIS,

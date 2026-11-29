@@ -12,7 +12,7 @@ class NotepadServiceTest {
 	private val service = NotepadService(gameStore, notepads)
 	private val ada = Player.newcomer("ada@example.com", "Ada", "Orion Freight")
 	private val grace = Player.newcomer("grace@example.com", "Grace", "Vega Lines")
-	private val game = Game.lobby("game-1", 20, ada).addPlayer(grace).start("ada@example.com", START_DICE)
+	private val game = Game.lobby("game-1", 20, ada).addPlayer(grace).start("ada@example.com")
 
 	init {
 		gameStore.create(game)
@@ -40,7 +40,7 @@ class NotepadServiceTest {
 
 	@Test
 	fun shouldKeepEachGamesNotepadApart() {
-		gameStore.create(Game.lobby("game-2", 20, ada).addPlayer(grace).start("ada@example.com", START_DICE))
+		gameStore.create(Game.lobby("game-2", 20, ada).addPlayer(grace).start("ada@example.com"))
 		service.write("game-1", "ada@example.com", "game one")
 
 		assertThat(service.read("game-2", "ada@example.com")).isEqualTo(Notepad.EMPTY)

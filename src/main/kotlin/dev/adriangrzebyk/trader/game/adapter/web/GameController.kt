@@ -49,7 +49,7 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	private val gameJoiningService = GameJoiningService(gameStore)
 	private val gamePollingService = GamePollingService(gameStore)
 	private val openGamesService = OpenGamesService(gameStore)
-	private val gameStartingService = GameStartingService(gameStore, dice)
+	private val gameStartingService = GameStartingService(gameStore)
 	private val biddingService = BiddingService(gameStore, dice)
 	private val cargoService = CargoService(gameStore)
 	private val investmentService = InvestmentService(gameStore, dice)

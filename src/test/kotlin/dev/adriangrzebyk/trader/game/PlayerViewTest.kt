@@ -32,7 +32,7 @@ class PlayerViewTest {
 	private val started = Game.lobby("game-1", 20, Player.newcomer(ada, "Ada", "Orion Freight"))
 		.addPlayer(Player.newcomer(grace, "Grace", "Vega Lines"))
 		.addPlayer(Player.newcomer(kim, "Kim", "Kessler Cargo"))
-		.start(ada, START_DICE).let {
+		.start(ada).let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

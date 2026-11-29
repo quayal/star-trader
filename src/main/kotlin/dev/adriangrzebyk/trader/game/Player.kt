@@ -29,7 +29,7 @@ import dev.adriangrzebyk.trader.game.smuggling.LandingOdds
  * A player's membership in one game; [email] is the membership key. [money] is private to its owner (R29);
  * [marketPositions] are public (R28), and a player holds none until they earn one (R40, R43). [warehouses] and [factories]
  * are public too (R50), and nobody starts with any (R40, R50). [connections] are public (R81), and [connectionPoints] are the
- * starting points they still have to place (R82): 3 + d3 from the start of the game until they place them in turn 1's
+ * starting points they still have to place (R82): 7 from the start of the game until they place them in turn 1's
  * Bidding, then 0. [reputation] is public too (R85). [loan] is their open loan, private like money (R29, R90), or null.
  * [agents] are their special operatives (R103): where they are is public, which they are is theirs alone (R105). [ledger] is
  * their own money history, private like money (R29, playtest 2026-11-20): every change to [money] goes through [pay] or
@@ -773,9 +773,6 @@ data class Player(
 
 	/** The public log line of [shipName] sold (R66: without the amount, R29). */
 	fun shipSoldLog(shipName: String): String = "$corporationName sold $shipName"
-
-	/** The public log line of this player's starting roll of [roll] on the d3 (R82, E12-S01-1). */
-	fun connectionPointsRolledLog(roll: Int): String = "$corporationName rolled $roll: $connectionPoints connection points to place"
 
 	/**
 	 * The level a rise in market position takes this player's business connections to (R83, E12-S02-6), or null when

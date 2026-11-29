@@ -19,7 +19,7 @@ class GameControlTest {
 
 	// Ada's ships: Tau Ceti (police 5, legal 2) and Beta Hydri; Grace's: Gamma Leporis (police 3, legal 3) and Mu Herculis (police 0).
 	private val investing = Game.lobby("game-1", 20, ada).addPlayer(grace).addPlayer(kim)
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

@@ -434,7 +434,7 @@ class GameControllerTest {
 
 	@Test
 	fun shouldGateTurnOneBiddingOnPlacingTheStartingConnectionPoints() {
-		// R82, E12-S01: 3 + d3 points each, public, placed once in turn 1's Bidding before done
+		// R82, E12-S01: 7 points each, public, placed once in turn 1's Bidding before done
 		val creatorToken = signIn("connections-host@example.com")
 		val joinerToken = signIn("connections-guest@example.com", "Grace", "Grace Freight")
 		val game = createdGame(creatorToken)
@@ -442,7 +442,7 @@ class GameControllerTest {
 		val started = startGame(creatorToken, game.id).expectStatus().isOk
 			.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
 		val points = started.players.first().connectionPoints
-		assertThat(points).isBetween(4, 6)
+		assertThat(points).isEqualTo(7)
 		assertThat(started.players.first().connections).isEqualTo(ConnectionsResponseDto(0, 0, 0))
 
 		signalDone(creatorToken, game.id)
@@ -932,8 +932,8 @@ class GameControllerTest {
 			raw
 		).contains("\"log\":[{\"turn\":1,\"text\":\"Game started: 2 players, 20 turns\",\"trade\":null,\"notice\":null,\"battleSummary\":null}")
 		assertThat(log.map { it.turn }).containsOnly(1)
-		// 1 at the start, a roll, a connection placement and a starting ship for each player (R82, R132), and the initiative line
-		assertThat(log.map { it.text }).hasSize(8).noneMatch { text ->
+		// 1 at the start, a connection placement and a starting ship for each player (R82, R132), and the initiative line
+		assertThat(log.map { it.text }).hasSize(6).noneMatch { text ->
 			listOf("17", "277", "HT", "POLY", "SELL").any { it in text }
 		}
 		assertThat(log.last().text).contains("Grace Freight 23 + ")
@@ -2812,16 +2812,16 @@ class GameControllerTest {
 		// the 2-second poll mustn't carry the whole log every time
 		val (creator, _, gameId) = startedGame("log-after")
 		val whole = pollGame(creator, gameId).expectBody(GameResponseDto::class.java).returnResult().responseBody!!
-		assertThat(whole.log).hasSize(7)
+		assertThat(whole.log).hasSize(5)
 		assertThat(whole.logOffset).isZero()
 
 		val newer = pollLogAfter(creator, gameId, "1").expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
-		val none = pollLogAfter(creator, gameId, "7").expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
+		val none = pollLogAfter(creator, gameId, "5").expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
 
 		assertThat(newer.log).isEqualTo(whole.log.drop(1))
 		assertThat(newer.logOffset).isEqualTo(1)
 		assertThat(none.log).isEmpty()
-		assertThat(none.logOffset).isEqualTo(7)
+		assertThat(none.logOffset).isEqualTo(5)
 		assertThat(newer.copy(log = whole.log, logOffset = 0)).isEqualTo(whole)
 	}
 
@@ -2829,10 +2829,10 @@ class GameControllerTest {
 	fun shouldSendTheWholeLogToAPollThatIsOutOfStep() {
 		val (creator, _, gameId) = startedGame("log-out-of-step")
 
-		for (count in listOf("8", "-1")) {
+		for (count in listOf("6", "-1")) {
 			val game = pollLogAfter(creator, gameId, count).expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
 
-			assertThat(game.log).hasSize(7)
+			assertThat(game.log).hasSize(5)
 			assertThat(game.logOffset).isZero()
 		}
 		pollLogAfter(creator, gameId, "many").expectStatus().isBadRequest

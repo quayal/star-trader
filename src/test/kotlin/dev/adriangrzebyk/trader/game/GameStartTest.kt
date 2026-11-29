@@ -13,7 +13,7 @@ class GameStartTest {
 	private val creator = Player.newcomer("creator@example.com", "Ada", "Orion Freight")
 	private val joiner = Player.newcomer("joiner@example.com", "Grace", "Vega Lines")
 	private val lobby = Game.lobby("game-1", 20, creator).addPlayer(joiner)
-	private val started = lobby.start("creator@example.com", START_DICE)
+	private val started = lobby.start("creator@example.com")
 
 	@Test
 	fun shouldGiveEveryPlayer300HtAndNoShipYet() {
@@ -29,22 +29,15 @@ class GameStartTest {
 	}
 
 	@Test
-	fun shouldLogTheStartAndTheConnectionRollsInTurnOne() {
-		assertThat(started.log).containsExactly(
-			LogEntry.event(1, "Game started: 2 players, 20 turns"),
-			LogEntry.event(1, "Orion Freight rolled 3: 6 connection points to place"),
-			LogEntry.event(1, "Vega Lines rolled 3: 6 connection points to place")
-		)
+	fun shouldLogTheStartInTurnOne() {
+		assertThat(started.log).containsExactly(LogEntry.event(1, "Game started: 2 players, 20 turns"))
 	}
 
 	@Test
-	fun shouldGiveEachPlayerThreePlusADThreeConnectionPointsAndNoConnectionsYet() {
-		// R82, E12-S01-1: one d3 per player, in join order
-		val rolled = lobby.start("creator@example.com", FakeDice.d3(1, 3))
-
-		assertThat(rolled.players.map { it.connectionPoints }).containsExactly(4, 6)
-		assertThat(rolled.players.map { it.connections }).containsOnly(Connections.NONE)
-		assertThat(rolled.log.map { it.text }).contains("Orion Freight rolled 1: 4 connection points to place")
+	fun shouldGiveEveryPlayerTheSameSevenConnectionPointsAndNoConnectionsYet() {
+		// R82: nothing is rolled, so nobody starts ahead by luck
+		assertThat(started.players.map { it.connectionPoints }).containsOnly(7)
+		assertThat(started.players.map { it.connections }).containsOnly(Connections.NONE)
 	}
 
 	@Test
@@ -107,21 +100,21 @@ class GameStartTest {
 
 	@Test
 	fun shouldLetOnlyTheCreatorStart() {
-		assertThatThrownBy { lobby.start("joiner@example.com", START_DICE) }
+		assertThatThrownBy { lobby.start("joiner@example.com") }
 			.isInstanceOf(NotTheCreatorException::class.java)
 			.hasMessage("Only the creator can start the game")
 	}
 
 	@Test
 	fun shouldNotStartWithFewerThanTwoPlayers() {
-		assertThatThrownBy { Game.lobby("game-1", 20, creator).start("creator@example.com", START_DICE) }
+		assertThatThrownBy { Game.lobby("game-1", 20, creator).start("creator@example.com") }
 			.isInstanceOf(InvalidGameOperationException::class.java)
 			.hasMessage("At least 2 players are needed to start")
 	}
 
 	@Test
 	fun shouldNotStartTwice() {
-		assertThatThrownBy { started.start("creator@example.com", START_DICE) }
+		assertThatThrownBy { started.start("creator@example.com") }
 			.isInstanceOf(InvalidGameOperationException::class.java)
 			.hasMessage("This game has already started")
 	}

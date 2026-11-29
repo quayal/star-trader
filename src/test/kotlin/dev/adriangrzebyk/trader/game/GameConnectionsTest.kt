@@ -14,9 +14,9 @@ class GameConnectionsTest {
 	private val ada = Player.newcomer("ada@example.com", "Ada", "Orion Freight")
 	private val grace = Player.newcomer("grace@example.com", "Grace", "Vega Lines")
 
-	/** Ada rolls 2 (5 points), Grace 1 (4 points). */
+	/** Both start with 7 points to place (R82). */
 	private val started = Game.lobby("game-1", 20, ada).addPlayer(grace)
-		.start("ada@example.com", FakeDice.d3(2, 1)).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,
@@ -25,29 +25,20 @@ class GameConnectionsTest {
 			).placedIn(it)
 		}
 
-	private val placed = started.placeConnections("ada@example.com", 2, 3, 0).placeConnections("grace@example.com", 0, 0, 4)
+	private val placed = started.placeConnections("ada@example.com", 2, 3, 2).placeConnections("grace@example.com", 0, 3, 4)
 
 	private val investing = (1..5).fold(placed) { game, _ -> game.advancePhase(FakeDice(2, 1)) }
 
 	private fun playerOf(game: Game, email: String): Player = game.players.first { it.email == email }
 
 	@Test
-	fun shouldLogTheRollsAtTheStart() {
-		// E12-S01-1
-		assertThat(started.log.map { it.text }).contains(
-			"Orion Freight rolled 2: 5 connection points to place",
-			"Vega Lines rolled 1: 4 connection points to place"
-		)
-	}
-
-	@Test
 	fun shouldPlaceThePointsPubliclyAndFinally() {
 		// E12-S01-2
-		val game = started.placeConnections("ada@example.com", 2, 3, 0)
+		val game = started.placeConnections("ada@example.com", 2, 3, 2)
 
-		assertThat(playerOf(game, "ada@example.com").connections).isEqualTo(Connections(2, 3, 0))
+		assertThat(playerOf(game, "ada@example.com").connections).isEqualTo(Connections(2, 3, 2))
 		assertThat(playerOf(game, "ada@example.com").connectionPoints).isZero()
-		assertThat(game.log.last().text).isEqualTo("Orion Freight's connections: political 2, business 3, criminal 0")
+		assertThat(game.log.last().text).isEqualTo("Orion Freight's connections: political 2, business 3, criminal 2")
 		assertThatThrownBy { game.placeConnections("ada@example.com", 5, 0, 0) }
 			.isInstanceOf(InvalidGameOperationException::class.java)
 			.hasMessage("You have already placed your connection points.")
@@ -58,13 +49,13 @@ class GameConnectionsTest {
 		// E12-S01-3: the gate; a player who never places holds Bidding open like anyone not done (D09)
 		assertThatThrownBy { started.signalDoneBidding("ada@example.com", FakeDice()) }
 			.isInstanceOf(InvalidGameOperationException::class.java)
-			.hasMessage("Place your 5 connection points first.")
+			.hasMessage("Place your 7 connection points first.")
 
-		val adaDone = started.placeConnections("ada@example.com", 2, 3, 0).signalDoneBidding("ada@example.com", FakeDice())
+		val adaDone = started.placeConnections("ada@example.com", 2, 3, 2).signalDoneBidding("ada@example.com", FakeDice())
 
 		assertThat(adaDone.turn!!.doneBidding).containsExactly("ada@example.com")
 		assertThatThrownBy { adaDone.signalDoneBidding("grace@example.com", FakeDice()) }
-			.hasMessage("Place your 4 connection points first.")
+			.hasMessage("Place your 7 connection points first.")
 	}
 
 	@Test
@@ -78,7 +69,7 @@ class GameConnectionsTest {
 		// E12-S02-4, S02-5: political 2 → 3 costs 30 HT
 		val game = investing.raiseConnection("ada@example.com", ConnectionKind.POLITICAL)
 
-		assertThat(playerOf(game, "ada@example.com").connections).isEqualTo(Connections(3, 3, 0))
+		assertThat(playerOf(game, "ada@example.com").connections).isEqualTo(Connections(3, 3, 2))
 		assertThat(playerOf(game, "ada@example.com").money).isEqualTo(playerOf(investing, "ada@example.com").money - 30)
 		assertThat(game.log.takeLast(2)).containsExactly(
 			LogEntry.event(1, "Orion Freight raised political connections to 3"),

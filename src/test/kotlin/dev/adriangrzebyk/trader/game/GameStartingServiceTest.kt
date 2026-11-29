@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 class GameStartingServiceTest {
 
 	private val gameStore = FakeGameStore()
-	private val service = GameStartingService(gameStore, START_DICE)
+	private val service = GameStartingService(gameStore)
 	private val creator = Player.newcomer("creator@example.com", "Ada", "Orion Freight")
 	private val joiner = Player.newcomer("joiner@example.com", "Grace", "Vega Lines")
 	private val lobby = Game.lobby("game-1", 20, creator).addPlayer(joiner)

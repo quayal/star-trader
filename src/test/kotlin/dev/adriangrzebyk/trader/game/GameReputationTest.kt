@@ -17,7 +17,7 @@ class GameReputationTest {
 
 	private fun investing(turns: Int): Game {
 		val started = Game.lobby("game-1", turns, ada).addPlayer(grace)
-			.start("ada@example.com", START_DICE).let {
+			.start("ada@example.com").let {
 				StartingShips(FakeStartingSystemPicker(TAU_CETI to BETA_HYDRI, GAMMA_LEPORIS to MU_HERCULIS)).placedIn(it)
 			}
 		return (1..5).fold(ConnectionsPlaced(started).byEveryone()) { game, _ -> game.advancePhase(FakeDice(2, 1)) }

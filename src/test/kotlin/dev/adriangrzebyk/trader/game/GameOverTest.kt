@@ -22,7 +22,7 @@ class GameOverTest {
 
 	private fun started(turns: Int, vararg others: Player): Game = others
 		.fold(Game.lobby("game-1", turns, ada)) { game, player -> game.addPlayer(player) }
-		.start("ada@example.com", START_DICE).let {
+		.start("ada@example.com").let {
 			StartingShips(
 				FakeStartingSystemPicker(
 					TAU_CETI to BETA_HYDRI,

@@ -88,11 +88,11 @@ class WholeGameTest {
 		val founded = post(host, "/api/games/$gameId/starting-ship", """{"name": "Wayfarer", "system": "TAU_CETI"}""")
 		assertThat(founded.players.first().ships.map { it.system }).containsExactly("TAU_CETI")
 		val wayfarer = "Wayfarer"
-		// R82: every d3 is a 1 here, so 4 points each; political 2 + business 2 allow 4 units of factory (R84)
-		assertThat(started.players.map { it.connectionPoints }).containsOnly(4)
-		post(guest, "/api/games/$gameId/connections/placement", """{"political": 0, "business": 0, "criminal": 4}""")
-		val placed = post(host, "/api/games/$gameId/connections/placement", """{"political": 2, "business": 2, "criminal": 0}""")
-		assertThat(placed.players.map { it.connections }).containsExactly(ConnectionsResponseDto(2, 2, 0), ConnectionsResponseDto(0, 0, 4))
+		// R82: 7 points each; political 2 + business 2 allow 4 units of factory (R84)
+		assertThat(started.players.map { it.connectionPoints }).containsOnly(7)
+		post(guest, "/api/games/$gameId/connections/placement", """{"political": 0, "business": 0, "criminal": 7}""")
+		val placed = post(host, "/api/games/$gameId/connections/placement", """{"political": 2, "business": 2, "criminal": 3}""")
+		assertThat(placed.players.map { it.connections }).containsExactly(ConnectionsResponseDto(2, 2, 3), ConnectionsResponseDto(0, 0, 7))
 
 		// Turn 1: nobody trades; nobody has an opportunity to take (R102); in Investment the host builds a warehouse and a
 		// 3-unit ISO factory at Tau Ceti.
@@ -106,7 +106,7 @@ class WholeGameTest {
 		assertThat(built.you!!.invest!!.factoryCap).isEqualTo(4)
 		// R83: one raise per Investment, at the new level × 10 HT
 		val raised = post(host, "/api/games/$gameId/connections/raise", """{"kind": "BUSINESS"}""")
-		assertThat(raised.players.first().connections).isEqualTo(ConnectionsResponseDto(2, 3, 0))
+		assertThat(raised.players.first().connections).isEqualTo(ConnectionsResponseDto(2, 3, 3))
 		assertThat(raised.you!!.money).isEqualTo(built.you!!.money - 30)
 		assertThat(raised.you!!.invest!!.raisedConnection).isTrue()
 		assertThat(raised.log.dropLast(1).last().text).isEqualTo("Orion Freight raised business connections to 3")

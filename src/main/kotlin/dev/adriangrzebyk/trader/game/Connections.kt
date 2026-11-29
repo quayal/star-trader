@@ -73,8 +73,8 @@ data class Connections(val political: Int, val business: Int, val criminal: Int)
 		/** R83: a raise costs the new level × 10 HT. */
 		const val RAISE_COST_PER_LEVEL = 10
 
-		/** R82: a player starts with 3 + d3 points to place. */
-		const val BASE_STARTING_POINTS = 3
+		/** R82: every player starts with the same 7 points to place, so nobody starts ahead by luck. */
+		const val STARTING_POINTS = 7
 
 		/** Before a player places their starting points (R82); also what a saved game from before connections loads as. */
 		val NONE = Connections(0, 0, 0)
