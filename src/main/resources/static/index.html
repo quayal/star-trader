@@ -8107,6 +8107,14 @@
 		$('system-warehouses-none').hidden = warehouseRows.length > 0;
 	}
 
+	// The account's Show all: lost in PR 175 when the agents code around it moved; restored 2026-11-29.
+	$('deck-account-more').addEventListener('click', () => {
+		accountExpandedFor = accountExpandedFor === currentGameId ? null : currentGameId;
+		if (lastGame) {
+			renderAccount(lastGame);
+		}
+	});
+
 	$('your-trades-more').addEventListener('click', () => {
 		tradesExpandedFor = tradesExpandedFor === currentGameId ? null : currentGameId;
 		if (lastGame) {
