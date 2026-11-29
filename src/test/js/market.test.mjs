@@ -173,6 +173,18 @@ describe('Market: the offers check (criterion 12)', () => {
 		assert.deepEqual(offersCheck(stuck, ME).map(w => w.text), ['Nothing of yours can be there. A won buy is lost (R23).']);
 	});
 
+	it('names the ship that carries the goods a sell relies on, not the likeliest jumper (playtest, 2026-11-29)', () => {
+		// Spark jumps to Beta Hydri more often but is empty; the FOOD is on Wayfarer
+		const g = game({ offers: [offer('BETA_HYDRI', 'Beta Hydri', 'FOOD', 'SELL', 14)] });
+		g.players[0].ships.push({ name: 'Spark', system: 'MU_HERCULIS', systemName: 'Mu Herculis', location: 'PORT' });
+		g.you.ships.push({ name: 'Spark', cargo: {}, cargoUsed: 0, cargoSpaces: 8, jumpChances: { BETA_HYDRI: { target: 11, percent: 97 } } });
+		assert.deepEqual(offersCheck(g, ME).map(w => w.text), ['Relies on Wayfarer reaching Beta Hydri (58%).']);
+		// a buy of ISO needs space, which only Spark has
+		g.you.offers = [offer('BETA_HYDRI', 'Beta Hydri', 'ISO', 'BUY', 4)];
+		g.you.ships[1].jumpChances.BETA_HYDRI.percent = 40;
+		assert.deepEqual(offersCheck(g, ME).map(w => w.text), ['Relies on Spark reaching Beta Hydri (40%).']);
+	});
+
 	it('warns about a sell with nothing to sell and a buy with no space', () => {
 		const g = game({ offers: [offer('TAU_CETI', 'Tau Ceti', 'ISO', 'BUY', 4), offer('TAU_CETI', 'Tau Ceti', 'FOOD', 'SELL', 9)], cargo: {}, cargoUsed: 8 });
 		assert.deepEqual(offersCheck(g, ME).map(w => w.text), [

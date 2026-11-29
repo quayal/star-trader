@@ -319,8 +319,13 @@ export function offersCheck(game, viewerId) {
 		const tag = `${offer.type === 'BUY' ? 'Buy' : 'Sell'} ${offer.goods} at ${name}`;
 		const about = { offer: tag, system: offer.system, goods: offer.goods };
 		if (!present(offer.system)) {
-			warnings.push({ ...about, text: reach.length
-				? `Relies on ${reach[0].ship.name} reaching ${name} (${reach[0].percent}%).`
+			// Playtest 2026-11-29: the ship the offer needs, the likeliest of those carrying the goods (a sell) or with free
+			// space (a buy of POLY or ISO), not the likeliest jumper of all.
+			const useful = offer.type === 'SELL' ? r => (r.ship.cargo[offer.goods] ?? 0) > 0
+				: SPACE_GOODS.includes(offer.goods) ? r => r.ship.free > 0 : () => true;
+			const needed = reach.find(useful) ?? reach[0];
+			warnings.push({ ...about, text: needed
+				? `Relies on ${needed.ship.name} reaching ${name} (${needed.percent}%).`
 				: `Nothing of yours can be there. A won buy is lost (R23).` });
 		}
 		if (offer.type === 'SELL' && heldAt(ships, stores, offer.system, offer.goods) === 0

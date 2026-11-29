@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { YOUR_JUMPS, YOUR_PICK, progressSnapshot, progressText } from '../../main/resources/static/js/progress.js';
+import { YOUR_JUMPS, YOUR_OPPORTUNITY, YOUR_PICK, progressSnapshot, progressText } from '../../main/resources/static/js/progress.js';
 import { YOUR_DICTATOR_DECISION, YOUR_RESOLVE } from '../../main/resources/static/js/trading.js';
 
 const ME = 'me';
@@ -50,6 +50,16 @@ describe('progressText', () => {
 		const after = game({ log: ['Game started', 'a', 'b', 'c', 'd'] });
 
 		assert.equal(progressText(before, after, ME), 'b. c. d.');
+	});
+});
+
+describe('progressText in Opportunity (playtest, 2026-11-29)', () => {
+	it('says when it has become your Opportunity turn', () => {
+		const opportunity = opportunist => ({ ...game({ phase: 'OPPORTUNITY' }), turn: { number: 1, phase: 'OPPORTUNITY', opportunist, turnOrder: [VEGA, ME], doneJumping: [] } });
+		const before = progressSnapshot(opportunity(VEGA), null);
+
+		assert.equal(progressText(before, opportunity(ME), ME), YOUR_OPPORTUNITY);
+		assert.equal(progressText(progressSnapshot(opportunity(ME), null), opportunity(ME), ME), '');
 	});
 });
 

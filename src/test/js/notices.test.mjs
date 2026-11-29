@@ -138,6 +138,22 @@ describe('moveCard', () => {
 		assert.equal(card.focus, 'jumps-title');
 	});
 
+	it('pops up on the player\'s Opportunity turn and for sabotage hits they owe, on the Opportunity screen (playtest, 2026-11-29)', () => {
+		const opportunity = game([], { turn: { number: 2, phase: 'OPPORTUNITY', opportunist: 'p1', doneOpportunity: [], owedChoices: [] }, you: { id: 'p1' } });
+
+		assert.deepEqual(moveCard(opportunity, 'p1'), {
+			key: 'g1/2/opportunity',
+			title: 'Your move: Opportunity',
+			lead: 'It’s your Opportunity turn: collect, then sabotage, challenge a market position or deal in agents, and say when you’re done.',
+			link: '#game/g1/opportunity',
+			focus: 'opportunity-title',
+		});
+		assert.equal(moveCard(opportunity, 'p2'), null);
+		const owed = game([], { turn: { number: 2, phase: 'OPPORTUNITY', opportunist: null, doneOpportunity: ['p1', 'p2'], owedChoices: ['p2'] }, you: { id: 'p2' } });
+		assert.equal(moveCard(owed, 'p2').key, 'g1/2/sabotage-hits');
+		assert.equal(moveCard(owed, 'p2').link, '#game/g1/opportunity');
+	});
+
 	it('says how much the trader can trade', () => {
 		const good = { system: 'TAU_CETI', systemName: 'Tau Ceti', goods: 'ISO' };
 		const trading = game([], {

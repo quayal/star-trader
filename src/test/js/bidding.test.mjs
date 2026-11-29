@@ -14,11 +14,11 @@ import {
 
 const ME = 'me';
 
-function game({ phase = 'BIDDING', doneBidding = [], status = 'RUNNING' } = {}) {
+function game({ phase = 'BIDDING', doneBidding = [], status = 'RUNNING', opportunist = undefined, owedChoices = [] } = {}) {
 	return {
 		status,
 		turns: 20,
-		turn: { number: 4, phase, doneBidding },
+		turn: { number: 4, phase, doneBidding, opportunist, owedChoices },
 		players: [
 			{ id: 'vega', corporationName: 'Vega Lines' },
 			{ id: ME, corporationName: 'Orion Freight' },
@@ -59,6 +59,13 @@ describe('isDone', () => {
 });
 
 describe('phaseText', () => {
+	it('names who is on Opportunity, or whose sabotage hits it waits for (playtest, 2026-11-29)', () => {
+		assert.equal(phaseText(game({ phase: 'OPPORTUNITY', opportunist: 'vega' }), ME), 'Turn 4 of 20 · Opportunity — Vega Lines is on Opportunity');
+		assert.equal(phaseText(game({ phase: 'OPPORTUNITY', opportunist: ME }), ME), 'Turn 4 of 20 · Opportunity — your Opportunity turn');
+		assert.equal(phaseText(game({ phase: 'OPPORTUNITY', opportunist: null, owedChoices: ['kessler'] }), ME),
+			'Turn 4 of 20 · Opportunity — waiting for Kessler Cargo to place sabotage hits');
+	});
+
 	it('names who the game is waiting for during Bidding', () => {
 		assert.equal(phaseText(game({ doneBidding: [ME] }), ME), 'Turn 4 of 20 · Bidding — waiting for Vega Lines, Kessler Cargo');
 		assert.equal(phaseText(game(), ME), 'Turn 4 of 20 · Bidding — waiting for you, Vega Lines, Kessler Cargo');
