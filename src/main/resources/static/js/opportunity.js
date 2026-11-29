@@ -236,10 +236,13 @@ function ownShips(game) {
 	return game.players.find(p => p.id === game.you?.id)?.ships ?? [];
 }
 
-/** Where the viewer may start a new agent (R103): aboard a ship out of the yard, or on its own where they have a ship or warehouse. */
+/**
+ * Where the viewer may start a new agent (R103): aboard a ship out of the yard, or on its own in the Port or on the Planet of
+ * any system, with or without a ship or warehouse there (creator, 2026-11-29). Their own systems come first.
+ */
 export function agentStarts(game) {
 	const ships = ownShips(game).filter(s => s.location !== 'SHIPYARD');
-	const systems = [...new Set([...ships.map(s => s.system), ...(game.you?.warehouses ?? []).map(w => w.system)])];
+	const systems = [...new Set([...ships.map(s => s.system), ...(game.you?.warehouses ?? []).map(w => w.system), ...game.board.map(s => s.id)])];
 	return [
 		...ships.map(s => ({ value: `ship|${s.name}`, label: `Aboard ${s.name} (${s.systemName})`, body: { ship: s.name } })),
 		...systems.flatMap(system => ['PORT', 'PLANET'].map(location => ({
