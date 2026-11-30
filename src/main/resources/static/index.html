@@ -412,6 +412,8 @@
 		.map-modifiers .map-modifiers__title { fill: var(--text-primary); font-weight: 700; }
 		.agent-move { display: flex; gap: var(--space-hairline); align-items: center; margin-top: var(--space-hairline); }
 		.account-list li { display: flex; justify-content: space-between; gap: var(--space-group); }
+		/* Playtest 2026-11-29: all of a long account scrolls inside its panel instead of stretching the Deck. */
+		.account-list { max-height: 60vh; overflow-y: auto; padding-right: var(--space-related); }
 		.map-jumps polygon { fill: var(--surface-raised); stroke: var(--border-control); stroke-width: 1; stroke-linejoin: round; }
 		.map-jumps text { fill: var(--text-primary); font-family: var(--font-body); font-size: 13px; font-weight: 700; }
 		.map-jumps text[data-level="high"] { fill: var(--jump-high); }
@@ -909,7 +911,7 @@
 				<!-- Playtest 2026-11-20: the viewer's own money movements, newest first (R29: theirs alone). -->
 				<section class="panel" aria-labelledby="deck-account-title">
 					<h2 id="deck-account-title">Your account</h2>
-					<ul class="corporation__list account-list" id="deck-account"></ul>
+					<ul class="corporation__list account-list" id="deck-account" tabindex="0"></ul>
 					<div><button class="quiet-button" id="deck-account-more" type="button" hidden></button></div>
 				</section>
 				<!-- E04-S01: from Ship-jumps on. Static markup, updated on render, so the chosen place and focus survive the poll. -->
@@ -2178,6 +2180,7 @@
 	import {
 		agentMoves,
 		agentOfferText,
+		opportunityDecisionText,
 		agentStarts,
 		agentWhereText,
 		blameChoices,
@@ -4375,16 +4378,18 @@
 
 	/**
 	 * S01-9: a decision the game waits on you for says so on every screen but the one it's made on, with a link there:
-	 * Trading for a Trading decision, the Deck for your pick of a place or your jump slot.
+	 * Trading for a Trading decision, the Deck for your pick of a place or your jump slot, Opportunity for your turn there.
 	 */
 	function updateDecisionAlert(game, view) {
 		const trading = view === 'trading' ? '' : decisionText(game, viewerId);
 		// R139: a jump slot is played on the Jumps screen; the turn-order pick and a fight on the Deck.
 		const jumping = jumper(game) === viewerId && !isFighting(game);
 		const deck = view === (jumping ? 'jumps' : 'game') ? '' : deckDecisionText(game, viewerId) || fightDecisionText(game, viewerId);
-		const text = trading || deck;
-		$('decision-link').href = trading ? tradingLink(game.id) : jumping ? jumpsLink(game.id) : deckLink(game.id);
-		$('decision-link').textContent = trading ? GO_TO_TRADING : jumping ? 'Go to Jumps' : GO_TO_DECK;
+		// Playtest 2026-11-29: the Opportunity turn, and sabotage hits owed, are asked for like a jump slot.
+		const opportunity = trading || deck || view === 'opportunity' ? '' : opportunityDecisionText(game, viewerId);
+		const text = trading || deck || opportunity;
+		$('decision-link').href = trading ? tradingLink(game.id) : jumping ? jumpsLink(game.id) : opportunity ? opportunityLink(game.id) : deckLink(game.id);
+		$('decision-link').textContent = trading ? GO_TO_TRADING : jumping ? 'Go to Jumps' : opportunity ? 'Go to Opportunity' : GO_TO_DECK;
 		if (text) {
 			$('decision-alert').hidden = false; // shown before its text changes, so the alert is announced
 		}

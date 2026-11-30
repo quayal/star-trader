@@ -12,6 +12,7 @@ import { pickingText } from './turn-order.js';
 import { jumpingText } from './ship-jumps.js';
 import { resolvedText } from './trading.js';
 import { waitingForInvesting } from './investment.js';
+import { opportunityStepText } from './opportunity.js';
 
 export const DONE_BUTTON = "I'm done bidding";
 /** S04-1: shown in place of the button once the player has signalled done. */
@@ -52,14 +53,15 @@ export function waitingFor(game, playerId) {
  * The top bar heading: "Turn 4 of 20 · Bidding — waiting for you, Vega Lines" during Bidding, "… · Ship-jumps — Vega
  * Lines is choosing their place in the turn order" while players pick (E04-S01), "… — Vega Lines is jumping" / "— your
  * jumps" once the order is set (E04-S02), "… · Trading — 3 of 18 resolved" during Trading (E05-S01), "… · Investment —
- * waiting for you, Vega Lines" during Investment (E06-S01), else turnText.
+ * waiting for you, Vega Lines" during Investment (E06-S01), "… · Opportunity — Vega Lines is on Opportunity" (playtest,
+ * 2026-11-29), else turnText.
  */
 export function phaseText(game, playerId) {
 	const waiting = isBidding(game) ? waitingFor(game, playerId) : isNews(game) ? waitingForNews(game, playerId) : waitingForInvesting(game, playerId);
 	if (waiting.length) {
 		return `${turnText(game)} — waiting for ${waiting.join(', ')}`;
 	}
-	const step = pickingText(game, playerId) || jumpingText(game, playerId) || resolvedText(game) || controlText(game);
+	const step = pickingText(game, playerId) || jumpingText(game, playerId) || resolvedText(game) || opportunityStepText(game, playerId) || controlText(game);
 	return step ? `${turnText(game)} — ${step}` : turnText(game);
 }
 

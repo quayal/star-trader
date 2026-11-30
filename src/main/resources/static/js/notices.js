@@ -6,7 +6,8 @@
  */
 
 import { battleStep, interceptors } from './battle.js';
-import { deckLink, jumpsLink, tradingLink } from './game.js';
+import { deckLink, jumpsLink, opportunityLink, tradingLink } from './game.js';
+import { isMyOpportunityTurn, isOpportunity } from './opportunity.js';
 import { jumper } from './ship-jumps.js';
 import { awaitingDictator, awaitingTrade, awaitingWholesaler, priceNote, resolution } from './trading.js';
 import { picker } from './turn-order.js';
@@ -333,6 +334,13 @@ export function moveCard(game, myId) {
 	}
 	if (awaitingWholesaler(game) === myId) {
 		return { key: `${base}/wholesale/${goodKey}`, title: 'Your move: wholesale', lead: `You may buy or sell up to 5 u of ${at} at the new price, or pass.`, link: trading, focus: 'trading-title' };
+	}
+	// Playtest 2026-11-29: the Opportunity turn pops up as the jumps do, and so do sabotage hits the phase waits for.
+	if (isOpportunity(game) && (game.turn.owedChoices ?? []).includes(myId)) {
+		return { key: `${base}/sabotage-hits`, title: 'Your move: sabotage hits', lead: 'Your ship was sabotaged. Place the hits: Investment waits for you.', link: opportunityLink(game.id), focus: 'opportunity-title' };
+	}
+	if (isMyOpportunityTurn(game, myId)) {
+		return { key: `${base}/opportunity`, title: 'Your move: Opportunity', lead: 'It’s your Opportunity turn: collect, then sabotage, challenge a market position or deal in agents, and say when you’re done.', link: opportunityLink(game.id), focus: 'opportunity-title' };
 	}
 	return null;
 }

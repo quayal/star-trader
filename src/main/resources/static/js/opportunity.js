@@ -57,6 +57,33 @@ export function opportunityStatusText(game, playerId) {
 	return `Your turn comes after ${corporation(game, game.turn.opportunist)}.`;
 }
 
+/**
+ * The top bar's Opportunity step (playtest, 2026-11-29: everyone sees who's acting, as in Jumps): "Vega Lines is on
+ * Opportunity", "your Opportunity turn", or whose sabotage hits the phase waits for; null outside Opportunity.
+ */
+export function opportunityStepText(game, playerId) {
+	if (!isOpportunity(game)) {
+		return null;
+	}
+	const who = game.turn.opportunist;
+	if (who === null || who === undefined) {
+		const owed = (game.turn.owedChoices ?? []).map(id => (id === playerId ? 'you' : corporation(game, id)));
+		return owed.length ? `waiting for ${owed.join(', ')} to place sabotage hits` : null;
+	}
+	return who === playerId ? 'your Opportunity turn' : `${corporation(game, who)} is on Opportunity`;
+}
+
+/** The banner on every screen but Opportunity when the phase waits on [playerId] (playtest, 2026-11-29), else ''. */
+export function opportunityDecisionText(game, playerId) {
+	if (!isOpportunity(game) || !playerId) {
+		return '';
+	}
+	if ((game.turn.owedChoices ?? []).includes(playerId)) {
+		return 'Your decision is needed: place the sabotage hits on your ship.';
+	}
+	return isMyOpportunityTurn(game, playerId) ? "Your decision is needed: it's your Opportunity turn." : '';
+}
+
 /** Outside Opportunity (creator, 2026-11-23): the sabotage and recruit forms are for planning. */
 export const PLAN_OPPORTUNITY_TEXT = 'You act on your Opportunity turn, after Trading. Plan it here now; ships may move and targets change by then.';
 

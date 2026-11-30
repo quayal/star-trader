@@ -6,6 +6,7 @@ import {
 	agentWhereText,
 	agentOfferText,
 	agentStarts,
+	opportunityDecisionText,
 	blameChoices,
 	challengeOdds,
 	challengeTargets,
@@ -138,6 +139,14 @@ describe('sabotage (R97)', () => {
 	it('marks a disabled factory', () => {
 		assert.equal(disabledText({ disabledTurns: 2 }), 'disabled, 2 more turns');
 		assert.equal(disabledText({ disabledTurns: 0 }), '');
+	});
+});
+
+describe('opportunityDecisionText (playtest, 2026-11-29)', () => {
+	it('asks the opportunist, and a player who owes sabotage hits, and nobody else', () => {
+		assert.equal(opportunityDecisionText(game({ opportunist: ME }), ME), "Your decision is needed: it's your Opportunity turn.");
+		assert.equal(opportunityDecisionText(game({ opportunist: 'p2' }), ME), '');
+		assert.equal(opportunityDecisionText(game({ opportunist: null, owedChoices: [ME] }), ME), 'Your decision is needed: place the sabotage hits on your ship.');
 	});
 });
 

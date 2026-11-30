@@ -9,9 +9,11 @@
 import { picker } from './turn-order.js';
 import { jumper } from './ship-jumps.js';
 import { YOUR_DICTATOR_DECISION, YOUR_RESOLVE, awaitingDictator, resolver } from './trading.js';
+import { isOpportunity } from './opportunity.js';
 
 export const YOUR_PICK = "It's your turn to choose your place in the turn order.";
 export const YOUR_JUMPS = "It's your turn to jump.";
+export const YOUR_OPPORTUNITY = "It's your Opportunity turn.";
 /** Coming back to a busy game announces only the latest few events, not the whole backlog. */
 export const MAX_ANNOUNCED_EVENTS = 3;
 
@@ -28,6 +30,7 @@ export function progressSnapshot(game, previous) {
 		jumper: jumper(game),
 		resolver: resolver(game),
 		dictator: awaitingDictator(game),
+		opportunist: isOpportunity(game) ? game.turn.opportunist ?? null : null,
 	};
 }
 
@@ -53,6 +56,10 @@ export function progressText(previous, game, playerId) {
 	}
 	if (awaitingDictator(game) === playerId && previous.dictator !== playerId) {
 		cues.push(YOUR_DICTATOR_DECISION); // E05-S02: a good you're Dictator of has started resolving
+	}
+	const opportunist = isOpportunity(game) ? game.turn.opportunist ?? null : null;
+	if (opportunist === playerId && previous.opportunist !== playerId) {
+		cues.push(YOUR_OPPORTUNITY); // playtest, 2026-11-29
 	}
 	return [...events, ...cues].join(' ');
 }
