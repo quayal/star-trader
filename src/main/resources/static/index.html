@@ -406,6 +406,60 @@
 			.system__body { grid-template-columns: minmax(0, 1fr); }
 		}
 		.map svg { display: block; width: 100%; height: auto; }
+		/* Playtest 2026-11-30: what the Market and Jumps screens point at, on the map: the focused ship's system, the
+		   chosen system, and the one pointed at. */
+		.map-node.is-origin circle { stroke: var(--status-live); stroke-width: 4; }
+		.map-node.is-marked circle { stroke: var(--accent-selected); stroke-width: 5; filter: drop-shadow(var(--glow-selected)); }
+		.map-node.is-hover circle { stroke: var(--accent-selected); stroke-width: 4; stroke-dasharray: 10 6; }
+		.map-route { stroke-width: 3; }
+		.map-route.is-chosen { stroke-width: 7; }
+		.map-route[data-level="high"], .map-route__pill[data-level="high"] { stroke: var(--jump-high); }
+		.map-route[data-level="mid"], .map-route__pill[data-level="mid"] { stroke: var(--jump-mid); }
+		.map-route[data-level="low"], .map-route__pill[data-level="low"] { stroke: var(--jump-low); }
+		.map-route__pill { fill: var(--surface-panel); stroke-width: 2; }
+		.map-route__chance { font-family: var(--font-body); font-size: 16px; font-weight: 700; }
+		.map-route__chance[data-level="high"] { fill: var(--jump-high); }
+		.map-route__chance[data-level="mid"] { fill: var(--jump-mid); }
+		.map-route__chance[data-level="low"] { fill: var(--jump-low); }
+		/* The mini-map: in the side column of Market and Jumps, kept in view, never over the table; a button that opens the big map. */
+		.jumps__side { display: flex; flex-direction: column; gap: var(--space-panel); align-self: stretch; }
+		.jumps__side .map-host { position: sticky; top: var(--space-panel); }
+		.market__side { display: grid; gap: var(--space-panel); position: sticky; top: var(--space-panel); }
+		.market__side .market-inspector { position: static; }
+		.minimap {
+			display: grid; gap: var(--space-hairline); width: 100%; max-width: 280px; padding: var(--space-related);
+			background: var(--surface-panel); color: var(--text-primary); text-align: left; cursor: zoom-in;
+			border: var(--border-width) solid var(--border-control); border-radius: var(--radius-panel);
+		}
+		.minimap[hidden] { display: none; }
+		.minimap:hover, .minimap:focus-visible { border-color: var(--accent-selected); box-shadow: var(--glow-selected); }
+		.minimap__head { display: flex; justify-content: space-between; font-weight: 700; }
+		.minimap__key { padding: 0 var(--space-hairline); border: var(--border-width) solid var(--border-control); border-radius: 4px; color: var(--text-muted); }
+		.minimap__map svg { display: block; width: 100%; height: auto; }
+		.minimap .map-edge { stroke-width: 3; }
+		.minimap .minimap__route { stroke: var(--status-live); stroke-width: 6; }
+		.minimap circle { fill: var(--surface-page); stroke: var(--border-control); stroke-width: 6; }
+		.minimap .is-origin circle { stroke: var(--status-live); stroke-width: 12; }
+		.minimap .is-marked circle { stroke: var(--accent-selected); stroke-width: 14; }
+		.minimap .is-hover circle { stroke: var(--accent-selected); stroke-width: 12; stroke-dasharray: 24 14; }
+		.minimap text { fill: var(--text-primary); font-family: var(--font-display); font-size: 56px; font-weight: 700; }
+		.minimap .minimap__ships { fill: var(--node-ship-marker-own); }
+		/* One column: the map shrinks to a "Map M" button that opens the big one. */
+		@media (max-width: 900px) {
+			.jumps__side .map-host, .market__side { position: static; }
+			.market__side .market-inspector { position: sticky; } /* still the bottom sheet */
+			.minimap { width: auto; }
+			.minimap__map { display: none; }
+		}
+		.map-dialog {
+			width: min(1100px, calc(100vw - 2 * var(--space-panel))); max-height: calc(100vh - 2 * var(--space-panel)); overflow-y: auto;
+			padding: var(--space-panel); background: var(--surface-panel); color: var(--text-primary);
+			border: var(--border-width) solid var(--accent-selected); border-radius: var(--radius-panel); box-shadow: var(--glow-selected);
+		}
+		.map-dialog::backdrop { background: var(--surface-backdrop); }
+		.map-dialog__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-group); }
+		.map-dialog__head h2, .map-dialog__focus { margin: 0; }
+		.map-dialog .map svg { max-height: calc(100vh - 220px); }
 		.map-edge { stroke: var(--border-subtle); stroke-width: 1; }
 		.map-modifiers rect { fill: var(--surface-panel); stroke: var(--border-subtle); }
 		.map-modifiers text { fill: var(--text-muted); font-family: var(--font-body); font-size: 13px; }
@@ -1168,6 +1222,21 @@
 			</form>
 		</dialog>
 		<div class="toasts" id="toasts" aria-live="polite"></div>
+		<!-- Playtest 2026-11-30: the map beside the decision on Market and Jumps; a click or M opens it big. -->
+		<button class="minimap" id="minimap" type="button" aria-haspopup="dialog" aria-describedby="minimap-systems" hidden>
+			<span class="minimap__head">Map <span class="minimap__key">M</span></span>
+			<span class="minimap__map" id="minimap-map"></span>
+			<span class="visually-hidden" id="minimap-systems"></span>
+		</button>
+		<dialog class="map-dialog" id="map-dialog" aria-labelledby="map-dialog-title">
+			<div class="map-dialog__head">
+				<h2 id="map-dialog-title">Map</h2>
+				<form method="dialog"><button class="quiet-button" type="submit">Close (Esc)</button></form>
+			</div>
+			<p class="muted map-dialog__focus" id="map-dialog-focus"></p>
+			<div class="map" id="map-dialog-map"></div>
+			<p class="map-legend" id="map-dialog-legend"></p>
+		</dialog>
 
 		<!-- The battle report (R75–R78), static markup filled on render: what the last round's salvos did, for the viewer. -->
 		<dialog class="battle-report" id="battle-report-dialog" aria-labelledby="battle-report-title">
@@ -1370,11 +1439,15 @@
 				<ul class="corporation__list" id="jumps-offers"></ul>
 			</section>
 			<div class="jumps__body">
-				<section class="panel" aria-labelledby="jumps-ships-title">
-					<h3 id="jumps-ships-title">Your ships</h3>
-					<div class="ship-cards" id="jumps-ships" role="radiogroup" aria-labelledby="jumps-ships-title"></div>
-					<div class="jumps-finish"><button class="btn" id="finish-button" type="button" hidden>Finish jumping</button></div>
-				</section>
+				<div class="jumps__side">
+					<section class="panel" aria-labelledby="jumps-ships-title">
+						<h3 id="jumps-ships-title">Your ships</h3>
+						<div class="ship-cards" id="jumps-ships" role="radiogroup" aria-labelledby="jumps-ships-title"></div>
+						<div class="jumps-finish"><button class="btn" id="finish-button" type="button" hidden>Finish jumping</button></div>
+					</section>
+					<!-- Playtest 2026-11-30: the mini-map, kept in view beside the table. -->
+					<div class="map-host" id="jumps-map-host"></div>
+				</div>
 				<section class="panel" aria-labelledby="jumps-table-title">
 					<h3 id="jumps-table-title">Destinations</h3>
 					<table class="data-table stack-table jumps-table">
@@ -1454,6 +1527,9 @@
 						<ul class="corporation__list" id="market-check"></ul>
 					</section>
 				</div>
+				<div class="market__side">
+				<!-- Playtest 2026-11-30: the mini-map above the inspector, the two kept in view together. -->
+				<div class="map-host" id="market-map-host"></div>
 				<aside class="panel market-inspector" id="market-inspector" aria-labelledby="market-inspector-title">
 					<h3 id="market-inspector-title" tabindex="-1">Select a market</h3>
 					<div class="market-detail" id="market-detail"></div>
@@ -1462,6 +1538,7 @@
 						<div id="market-offer"></div>
 					</div>
 				</aside>
+				</div>
 			</div>
 		</div>
 
@@ -2117,6 +2194,7 @@
 		systemAccessibleName,
 		systemHoldings,
 	} from './js/board.js';
+	import { mapFocusText, miniMapNodes, shipRoutes } from './js/map-focus.js';
 	import {
 		NO_SHIP_WARNING,
 		hasShipAt,
@@ -2339,6 +2417,11 @@
 		if ($('warehouse-sell-dialog').open) {
 			$('warehouse-sell-dialog').close('stale'); // asked about the game being left: never sells
 		}
+		if ($('map-dialog').open) {
+			$('map-dialog').close(); // a system's link on it leads here; the next render shows the mini-map again where it belongs
+		}
+		$('minimap').hidden = true;
+		mapHover = null;
 		const { view, id, ship } = parseRoute(location.hash);
 		showView(view === 'system' || view === 'log' || view === 'trading' || view === 'jumps' || view === 'market' || view === 'opportunity' || view === 'infrastructure' || view === 'fleet' || view === 'assets' || view === 'corporations' || view === 'guide' || view === 'news' || view === 'over' ? 'game' : view);
 		$('nav-home').toggleAttribute('aria-current', view === 'home');
@@ -2902,6 +2985,7 @@
 			updateDoneBar(game, view);
 		}
 		updateDecisionAlert(game, view);
+		updateMap(game, view); // playtest 2026-11-30: the corner map on Market and Jumps
 		updateLanding(game); // on every game screen: a reload or a later visit opens it again (S03-6)
 		updateHangar(game); // likewise (R127), once the landing is done
 		updateBacking(game); // and the reputation control question (R129)
@@ -5181,6 +5265,7 @@
 		}
 		const cards = shipCards(game, viewerId);
 		const ship = selectedJumpShip(game, cards);
+		refreshMap(); // the ship and the destination chosen here are on the map (playtest, 2026-11-30)
 		const state = jumpState(game, viewerId);
 		const rows = ship ? destinationRows(game, viewerId, ship, rules?.hangarFee ?? null) : [];
 		const offers = offersBySystem(game, viewerId);
@@ -5235,7 +5320,7 @@
 			const business = row.business.length
 				? row.business.map(item => element('span', { class: item.due ? 'tone tone--alert' : '' }, item.text))
 				: [element('span', { class: 'muted' }, '—')];
-			return element('tr', { class: [row.owes ? 'is-owed' : '', row.system === jumpsChoice.destination ? 'is-selected' : ''].filter(Boolean).join(' ') },
+			const tr = element('tr', { class: [row.owes ? 'is-owed' : '', row.system === jumpsChoice.destination ? 'is-selected' : ''].filter(Boolean).join(' ') },
 				element('th', { scope: 'row', 'data-label': 'Destination' }, element('a', { class: 'link', href: systemLink(game.id, row.system) }, row.name), row.here ? element('span', { class: 'muted' }, ' (here)') : ''),
 				element('td', { class: 'num', 'data-label': 'Chance' }, row.chance),
 				element('td', { 'data-label': 'In Space' }, inSpaceText(row),
@@ -5246,6 +5331,16 @@
 				element('td', { class: 'num', 'data-label': 'Police in Space' }, row.police),
 				element('td', { class: 'jumps-table__business', 'data-label': 'Your business' }, ...business),
 				element('td', { 'data-label': '' }, button));
+			// Playtest 2026-11-30: the row pointed at, or focused, lights its system on the map.
+			const point = system => () => {
+				mapHover = system;
+				refreshMap();
+			};
+			tr.addEventListener('mouseenter', point(row.system));
+			tr.addEventListener('mouseleave', point(null));
+			tr.addEventListener('focusin', point(row.system));
+			tr.addEventListener('focusout', point(null));
+			return tr;
 		}));
 		const confirming = canJump && jumpsChoice.destination;
 		$('jump-confirm').hidden = !confirming;
@@ -5414,12 +5509,14 @@
 		marketPreview = holdingId;
 		if (lastGame) {
 			showOutlets(lastGame);
+			refreshMap(); // a ship's chip pointed at shows its jump chances on the map
 		}
 	}
 
 	/** Criteria 1–12: the bid, holdings, the filter, the grid, the inspector and the offers check. */
 	function renderMarket(game) {
 		const choice = marketChoiceFor(game);
+		refreshMap(); // the chosen system and ship are on the map (playtest, 2026-11-30)
 		updateBidForm(game);
 		updateOfferForm(marketOfferForm, game, choice.system ?? game.board[0]?.id);
 		if (choice.goods && [...marketOfferForm.goods.options].some(option => option.value === choice.goods) && marketOfferForm.goods.value !== choice.goods
@@ -7951,7 +8048,18 @@
 
 	/** S02-1/2/4: the hexagon ring, each system a link holding its goods and prices, ships underneath. */
 	function renderMap(game) {
+		$('map').replaceChildren(mapSvg(game));
+	}
+
+	/**
+	 * The map as an SVG: the Deck's, and the big map on Market and Jumps (playtest, 2026-11-30). With a [focus]
+	 * (`map-focus.js`), the focused ship's own jump chances in % replace the base ones, and its system, the marked one and
+	 * the one pointed at are outlined.
+	 */
+	function mapSvg(game, focus = null) {
 		const systems = game.board.filter(system => NODE_POSITIONS[system.id]);
+		const routes = focus ? shipRoutes(game, viewerId, focus.ship) : [];
+		const origin = routes[0]?.from ?? null;
 		const shipRows = Object.fromEntries(systems.map(system => {
 			const labels = shipsAt(game, system.id, viewerId).map(ship => ship.label);
 			const rows = [];
@@ -7972,14 +8080,28 @@
 			map.append(svgElement('line', { x1, y1, x2, y2, class: 'map-edge' }));
 		}
 		// R68: the base jump chance each way, in an arrowhead pointing along the route. The system links say it to a screen reader.
-		const arrows = svgElement('g', { class: 'map-jumps', 'aria-hidden': 'true' });
-		for (const arrow of jumpArrows(systems)) {
-			arrows.append(svgElement('polygon', { points: arrow.points }));
-			arrows.append(svgElement('text', { x: arrow.x, y: arrow.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'data-level': arrow.level }, String(arrow.chance)));
+		if (routes.length) {
+			// Playtest 2026-11-30: the focused ship's own chances, a coloured route to each destination with its % on it.
+			const lines = svgElement('g', { class: 'map-routes', 'aria-hidden': 'true' });
+			for (const route of routes) {
+				const chosen = route.to === focus.marked || route.to === focus.hover;
+				lines.append(svgElement('line', { x1: route.x1, y1: route.y1, x2: route.x2, y2: route.y2, class: `map-route${chosen ? ' is-chosen' : ''}`, 'data-level': route.level }));
+			}
+			for (const route of routes) {
+				lines.append(svgElement('rect', { x: route.x - 30, y: route.y - 15, width: 60, height: 30, rx: 15, class: 'map-route__pill', 'data-level': route.level }));
+				lines.append(svgElement('text', { x: route.x, y: route.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'map-route__chance', 'data-level': route.level }, `${route.chance}%`));
+			}
+			map.append(lines);
+		} else {
+			const arrows = svgElement('g', { class: 'map-jumps', 'aria-hidden': 'true' });
+			for (const arrow of jumpArrows(systems)) {
+				arrows.append(svgElement('polygon', { points: arrow.points }));
+				arrows.append(svgElement('text', { x: arrow.x, y: arrow.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'data-level': arrow.level }, String(arrow.chance)));
+			}
+			map.append(arrows);
 		}
-		map.append(arrows);
 		// Playtest 2026-11-20: what changes a jump's chance, in the middle of the ring, over the routes crossing it.
-		const modifiers = jumpModifierLines(rules, game.conditions);
+		const modifiers = routes.length ? [] : jumpModifierLines(rules, game.conditions); // a ship's own chances include them
 		if (modifiers.length) {
 			const box = svgElement('g', { class: 'map-modifiers' });
 			const lineHeight = 20;
@@ -7991,9 +8113,10 @@
 		}
 		for (const system of systems) {
 			const [x, y] = NODE_POSITIONS[system.id];
+			const marks = [system.id === origin ? 'is-origin' : '', system.id === focus?.marked ? 'is-marked' : '', system.id === focus?.hover ? 'is-hover' : ''];
 			const node = svgElement('a', {
 				href: systemLink(game.id, system.id),
-				class: 'map-node',
+				class: ['map-node', ...marks].filter(Boolean).join(' '),
 				'aria-label': systemAccessibleName(game, system, viewerId),
 			});
 			node.append(svgElement('circle', { cx: x, cy: y, r: NODE_RADIUS }));
@@ -8032,16 +8155,120 @@
 			node.append(ships);
 			map.append(node);
 		}
-		$('map').replaceChildren(map);
+		return map;
 	}
 
 	function renderLegend() {
-		const parts = ['Prices in HT. '];
-		MARKET_LEVELS.forEach((level, index) => {
-			parts.push(index ? ' \u00b7 ' : '', levelLabel(level), ` (${level.hint})`);
-		});
-		$('map-legend').replaceChildren(...parts);
+		for (const id of ['map-legend', 'map-dialog-legend']) {
+			const parts = ['Prices in HT. '];
+			MARKET_LEVELS.forEach((level, index) => {
+				parts.push(index ? ' \u00b7 ' : '', levelLabel(level), ` (${level.hint})`);
+			});
+			$(id).replaceChildren(...parts);
+		}
 	}
+
+	// ── Playtest 2026-11-30: the map on the Market and Jumps screens, for a player who decides by looking at it ──
+
+	const MAP_VIEWS = ['jumps', 'market'];
+	// The system of the Jumps table row the pointer or focus is on, lit on the map while it's there.
+	let mapHover = null;
+
+	/** What the map follows on [view] (`map-focus.js`): the ship whose chances it shows, the chosen and the pointed-at system. */
+	function mapFocus(game, view) {
+		if (view === 'jumps') {
+			return { ship: selectedJumpShip(game, shipCards(game, viewerId)), marked: jumpsChoice.destination, hover: mapHover };
+		}
+		const choice = marketChoiceFor(game);
+		const place = marketPreview ?? choice.place;
+		return { ship: place?.startsWith('ship:') ? place.slice('ship:'.length) : null, marked: choice.system, hover: null };
+	}
+
+	/** The mini-map in the side column of Market and Jumps, and the big map while it's open; hidden on every other screen. */
+	function updateMap(game, view) {
+		const shown = game.status === 'RUNNING' && MAP_VIEWS.includes(view);
+		$('minimap').hidden = !shown;
+		if (shown && $('minimap').parentElement.id !== `${view}-map-host`) {
+			$(`${view}-map-host`).append($('minimap')); // one mini-map, at the side of whichever screen shows it
+		}
+		if (!shown) {
+			if ($('map-dialog').open) {
+				$('map-dialog').close();
+			}
+			return;
+		}
+		const focus = mapFocus(game, view);
+		const nodes = miniMapNodes(game, viewerId, focus);
+		const origin = nodes.find(node => node.state === 'origin');
+		const target = nodes.find(node => node.id === (focus.hover ?? focus.marked));
+		drawOnce('minimap-map', JSON.stringify([nodes, origin?.id, target?.id]), () => [miniMapSvg(nodes, origin, target)]);
+		showText('minimap-systems', `${nodes.map(node => node.label).join('. ')}.`);
+		$('minimap').setAttribute('aria-label', 'Open the map (M)');
+		if ($('map-dialog').open) {
+			drawBigMap(game, focus);
+		}
+	}
+
+	function refreshMap() {
+		if (lastGame) {
+			updateMap(lastGame, parseRoute(location.hash).view);
+		}
+	}
+
+	/** The ring small: each system's initials, a dot where the viewer has ships, the focus outlined, its route drawn. */
+	function miniMapSvg(nodes, origin, target) {
+		const map = svgElement('svg', { viewBox: '20 10 720 650', 'aria-hidden': 'true' });
+		for (const [from, to] of mapEdges(nodes.map(node => node.id))) {
+			const [x1, y1] = NODE_POSITIONS[from];
+			const [x2, y2] = NODE_POSITIONS[to];
+			map.append(svgElement('line', { x1, y1, x2, y2, class: 'map-edge' }));
+		}
+		if (origin && target && origin !== target) {
+			map.append(svgElement('line', { x1: origin.x, y1: origin.y, x2: target.x, y2: target.y, class: 'minimap__route' }));
+		}
+		for (const node of nodes) {
+			const group = svgElement('g', node.state ? { class: `is-${node.state}` } : {});
+			group.append(svgElement('circle', { cx: node.x, cy: node.y, r: NODE_RADIUS }));
+			group.append(svgElement('text', { x: node.x, y: node.y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, node.code));
+			if (node.yours) {
+				group.append(svgElement('circle', { cx: node.x + 50, cy: node.y - 50, r: 18, class: 'minimap__ships' }));
+			}
+			map.append(group);
+		}
+		return map;
+	}
+
+	function drawBigMap(game, focus) {
+		showText('map-dialog-focus', mapFocusText(game, viewerId, focus));
+		drawOnce('map-dialog-map', JSON.stringify([focus, game.board, game.players, game.you?.ships, game.conditions]), () => [mapSvg(game, focus)]);
+	}
+
+	function openMap() {
+		const { view } = parseRoute(location.hash);
+		if (!lastGame || !MAP_VIEWS.includes(view) || $('map-dialog').open) {
+			return;
+		}
+		drawBigMap(lastGame, mapFocus(lastGame, view));
+		$('map-dialog').showModal();
+	}
+
+	$('minimap').addEventListener('click', openMap);
+	// M opens the big map, unless the player is typing or another dialog is up; Escape closes it (native <dialog>).
+	document.addEventListener('keydown', event => {
+		if (event.key !== 'm' && event.key !== 'M') {
+			return;
+		}
+		if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input, textarea, select, [contenteditable]')) {
+			return;
+		}
+		if (document.querySelector('dialog[open]') || $('minimap').hidden) {
+			return;
+		}
+		event.preventDefault();
+		openMap();
+	});
+	// The map key, the same words as on the Deck.
+	$('map-dialog-legend').before(document.querySelector('.map-key').cloneNode(true));
 
 	/** S02-7/8: locations with ships, the market, and who holds which market position; E06-S02: what is built here. */
 	function renderSystem(game, system) {
