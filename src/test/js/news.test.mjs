@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { newsAnnouncements, newsDoneState, tipOffGroups, tipOffRows, turnHeading, waitingForNews } from '../../main/resources/static/js/news.js';
+import { newsAnnouncements, newsDoneState, tipOffGroups, tipOffRows, turnHeading, unlearnedTipOffsWarning, waitingForNews } from '../../main/resources/static/js/news.js';
 
 const ME = 'me';
 
@@ -83,6 +83,24 @@ describe('newsDoneState', () => {
 		assert.equal(newsDoneState(game(), ME), 'pending');
 		assert.equal(newsDoneState(game({ doneNews: [ME] }), ME), 'done');
 		assert.equal(newsDoneState(game({ phase: 'JUMPS' }), ME), null);
+	});
+});
+
+describe('unlearnedTipOffsWarning', () => {
+	const tipOff = (slot, extra = {}) => ({ slot, need: 'CRIM 5', effectiveTurn: 4, learned: false, ...extra });
+	const withMoney = (g, money) => ({ ...g, you: { ...g.you, money } });
+
+	it('names the tip-offs the player could still learn (creator, 2026-12-19)', () => {
+		assert.equal(unlearnedTipOffsWarning(withMoney(game({ tipOffs: [tipOff(2)] }), 50)), 'You can still learn tip-off #2, 5 HT each.');
+		assert.equal(unlearnedTipOffsWarning(withMoney(game({ tipOffs: [tipOff(2), tipOff(5)] }), 50)),
+			'You can still learn 2 tip-offs (#2, #5), 5 HT each.');
+	});
+
+	it('says nothing when none can be learned: learned, taken, out of reach, no money, or not News', () => {
+		const out = [tipOff(1, { learned: true }), tipOff(2, { taken: true }), tipOff(3, { needRefusal: 'Needs CRIM 5' })];
+		assert.equal(unlearnedTipOffsWarning(withMoney(game({ tipOffs: out }), 50)), '');
+		assert.equal(unlearnedTipOffsWarning(withMoney(game({ tipOffs: [tipOff(2)] }), 4)), '');
+		assert.equal(unlearnedTipOffsWarning(withMoney(game({ phase: 'JUMPS', tipOffs: [tipOff(2)] }), 50)), '');
 	});
 });
 

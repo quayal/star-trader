@@ -2290,7 +2290,7 @@
 	import { assetsView } from './js/assets.js';
 	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines } from './js/account.js';
 	import { corporationName, statusItems } from './js/status.js';
-	import { NEWS_DONE_TEXT, NO_TIP_OFFS_TEXT, newsAnnouncements, newsDoneState, tipOffGroups } from './js/news.js';
+	import { NEWS_DONE_TEXT, NO_TIP_OFFS_TEXT, newsAnnouncements, newsDoneState, tipOffGroups, unlearnedTipOffsWarning } from './js/news.js';
 	import { deliveriesDue, expeditionsDue, opportunitiesInAction, opportunityCost, opportunityForms, passengerForms, passengersAboard, specialSales } from './js/opportunities.js';
 	import { bonusFrom, crewBonusText, crewLabel, guideSections, jumpModifierLines } from './js/guide.js';
 	import { TOAST_MS, cardsFrom, evasionFirst, moveCard, noticeCards, toasts, untradedCards } from './js/notices.js';
@@ -3760,7 +3760,19 @@
 			: lines.map(line => element('li', {}, line)));
 	}
 
-	$('news-done-button').addEventListener('click', () => gameAction('news/done', null, 'done-message'));
+	// Creator, 2026-12-19: like the loan's (R92), warn once a turn before being done with tip-offs still learnable.
+	let newsWarnedKey = null;
+	$('news-done-button').addEventListener('click', () => {
+		const turnKey = `${currentGameId}/${lastGame.turn.number}`;
+		const warning = unlearnedTipOffsWarning(lastGame);
+		if (warning && newsWarnedKey !== turnKey) {
+			newsWarnedKey = turnKey;
+			setDoneMessage(`${warning} Press again to be done anyway.`, true);
+			return;
+		}
+		setDoneMessage('', false);
+		gameAction('news/done', null, 'done-message');
+	});
 
 	/** The Guide (playtest, 2026-11-20): drawn once the rules have loaded; they never change, so once is enough. */
 	function renderGuide() {

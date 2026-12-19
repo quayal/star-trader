@@ -35,3 +35,13 @@ jumps here before Trading." With neither, the old warning stays.
 Infrastructure and News screens. Once pressed, the bar says "Done with the news: Jumps start once everyone is." The top
 bar also shows the done area on the News screen in other phases, so "I'm done investing" is there too. A refused press
 shows in the top bar's message.
+
+## 4. A warning before being done with the News while a tip-off can still be learned
+
+**Creator, 2026-12-19:** "warning for news like with the loan -- block being done if player is eligible".
+
+**Now:** like the loan interest warning (R92), the first press of "Done with the news" doesn't count while the player
+could still learn a tip-off. That means one not learned or taken, whose need their connections meet, with 5 HT to pay
+for it. The top bar says, for example, "You can still learn 2 tip-offs (#2, #5), 5 HT each. Press again to be done
+anyway." A second press in the same turn goes ahead. It's a warning, not a hard block, as with the loan; the server
+doesn't check it.
