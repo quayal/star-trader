@@ -7,6 +7,7 @@ import {
 	forgetGame,
 	gameRow,
 	latestGame,
+	onlyRunningGame,
 	rememberGame,
 	rememberedGames,
 } from '../../main/resources/static/js/your-games.js';
@@ -88,7 +89,8 @@ describe('gameRow', () => {
 		id: 'g/1',
 		turns: 5,
 		status: 'LOBBY',
-		players: [{ corporationName: 'Orion Freight' }, { corporationName: 'Vega Lines' }],
+		turn: null,
+		corporations: ['Orion Freight', 'Vega Lines'],
 	};
 
 	it('links to the game and describes it by status, length and corporations', () => {
@@ -100,7 +102,26 @@ describe('gameRow', () => {
 	});
 
 	it('names every status', () => {
-		assert.equal(gameRow({ ...game, status: 'RUNNING' }).status, 'Running');
+		assert.equal(gameRow({ ...game, status: 'RUNNING', turn: 3 }).status, 'Running');
 		assert.equal(gameRow({ ...game, status: 'FINISHED' }).status, 'Finished');
+	});
+});
+
+describe('gameRow for a running game', () => {
+	it('says which turn it is on (R142)', () => {
+		const row = gameRow({ id: 'g', turns: 20, status: 'RUNNING', turn: 8, corporations: ['Orion Freight'] });
+
+		assert.equal(row.details, 'Turn 8 of 20 · Orion Freight');
+	});
+});
+
+describe('onlyRunningGame', () => {
+	it('is the one running game, and null with none or several (R142)', () => {
+		const lobby = { id: 'l', status: 'LOBBY' };
+		const running = id => ({ id, status: 'RUNNING' });
+
+		assert.equal(onlyRunningGame([lobby, running('a')]), 'a');
+		assert.equal(onlyRunningGame([lobby]), null);
+		assert.equal(onlyRunningGame([running('a'), running('b')]), null);
 	});
 });

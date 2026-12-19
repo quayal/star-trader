@@ -39,3 +39,23 @@ data class OpenGameResponseDto(
 		game.lobbyStandingOf(viewerEmail).name
 	)
 }
+
+/** R142: one row of the caller's "Your games": a summary, never the game itself. */
+data class YourGameResponseDto(
+	val id: String,
+	val status: String,
+	val turns: Int,
+	val turn: Int?,
+	val creatorCorporation: String,
+	val corporations: List<String>
+) {
+
+	constructor(game: Game) : this(
+		game.id,
+		game.status.name,
+		game.turns,
+		game.turn?.number,
+		game.creator().corporationName,
+		game.players.map { it.corporationName }
+	)
+}

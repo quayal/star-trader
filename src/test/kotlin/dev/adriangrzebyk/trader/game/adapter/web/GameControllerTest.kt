@@ -237,6 +237,27 @@ class GameControllerTest {
 	}
 
 	@Test
+	fun shouldListTheCallersOwnGamesWithTheRunningOneFirst() {
+		// R142: the server lists them, so a new browser or address still finds a started game
+		restTestClient.get().uri("/api/my-games").exchange().expectStatus().isUnauthorized
+		val (_, joinerToken, running) = startedGame("my-games")
+		val lobby = createdGame(joinerToken)
+		val elsewhere = createdGame(signIn("my-games-stranger@example.com"))
+
+		val answer = restTestClient.get().uri("/api/my-games").header("Authorization", "Bearer $joinerToken").exchange()
+			.expectStatus().isOk.expectBody(String::class.java).returnResult().responseBody!!
+		val rows = restTestClient.get().uri("/api/my-games").header("Authorization", "Bearer $joinerToken").exchange()
+			.expectBody(Array<YourGameResponseDto>::class.java).returnResult().responseBody!!.toList()
+
+		assertThat(answer).doesNotContain("@example.com")
+		assertThat(rows.map { it.id }).containsExactly(running, lobby.id).doesNotContain(elsewhere.id)
+		assertThat(rows.first().status).isEqualTo("RUNNING")
+		assertThat(rows.first().turn).isEqualTo(1)
+		assertThat(rows.first().corporations).containsExactly("Adrian Star Traders", "Grace Freight")
+		assertThat(rows.last().turn).isNull()
+	}
+
+	@Test
 	fun shouldLetTheCreatorDeclineAndTheRequesterWithdraw() {
 		val hostToken = signIn("decline-host@example.com")
 		val game = createdGame(hostToken)

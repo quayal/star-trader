@@ -23,6 +23,7 @@ import dev.adriangrzebyk.trader.game.OpportunityService
 import dev.adriangrzebyk.trader.game.Player
 import dev.adriangrzebyk.trader.game.ShipJumpsService
 import dev.adriangrzebyk.trader.game.TradingService
+import dev.adriangrzebyk.trader.game.YourGamesService
 import dev.adriangrzebyk.trader.login.Session
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -49,6 +50,7 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	private val gameJoiningService = GameJoiningService(gameStore)
 	private val gamePollingService = GamePollingService(gameStore)
 	private val openGamesService = OpenGamesService(gameStore)
+	private val yourGamesService = YourGamesService(gameStore)
 	private val gameStartingService = GameStartingService(gameStore)
 	private val biddingService = BiddingService(gameStore, dice)
 	private val cargoService = CargoService(gameStore)
@@ -78,6 +80,10 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	@GetMapping("/open-games")
 	fun openGames(session: Session): List<OpenGameResponseDto> =
 		openGamesService.openGames(session.email).map { OpenGameResponseDto(it, session.email) }
+
+	/** R142: every game the caller is a player in, running ones first; never another player's email. */
+	@GetMapping("/my-games")
+	fun yourGames(session: Session): List<YourGameResponseDto> = yourGamesService.yourGames(session.email).map { YourGameResponseDto(it) }
 
 	/** R120: the caller asks to join; they're in once the creator accepts. */
 	@PostMapping("/games/{id}/join-requests")

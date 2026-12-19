@@ -2293,7 +2293,7 @@
 	import { deliveriesDue, expeditionsDue, opportunitiesInAction, opportunityCost, opportunityForms, passengerForms, passengersAboard, specialSales } from './js/opportunities.js';
 	import { bonusFrom, crewBonusText, crewLabel, guideSections, jumpModifierLines } from './js/guide.js';
 	import { TOAST_MS, cardsFrom, evasionFirst, moveCard, noticeCards, toasts, untradedCards } from './js/notices.js';
-	import { forgetGame, gameRow, latestGame, rememberGame, rememberedGames } from './js/your-games.js';
+	import { forgetGame, gameRow, onlyRunningGame, rememberGame, rememberedGames } from './js/your-games.js';
 	import { OPEN_GAMES_POLL_MS, openGameRow, requestOutcome } from './js/open-games.js';
 
 	const UNREACHABLE = "We couldn't reach the server. Try again.";
@@ -2443,13 +2443,11 @@
 		$('nav-news').hidden = true;
 		$('nav-over').hidden = true;
 		$('decision-alert').hidden = true; // the next running game's render shows it again if needed
-		if (view === 'home' && latestGame()) {
-			openLatestGame();
+		if (view === 'home') {
+			openLatestGame(); // the last game, or the only running one (R142); otherwise the Deck
 			return;
 		}
-		if (view === 'home') {
-			showHome();
-		} else if (view === 'new') {
+		if (view === 'new') {
 			$('nav-new').setAttribute('aria-current', 'page');
 			setTitle('Lobby', 'Join an open game, create one, or pick up one of yours.');
 			loadOpenGames();
@@ -2500,7 +2498,8 @@
 	/**
 	 * Deck takes a player back to the game they were last in ("Your games", E02-S05 follow-up), but only
 	 * one they are a member of: with another player's games still remembered in this browser, jumping
-	 * straight there would offer them "Join this game" on someone else's game.
+	 * straight there would offer them "Join this game" on someone else's game. A browser that remembers
+	 * none of theirs opens their only running game, if they have exactly one (R142).
 	 */
 	async function openLatestGame() {
 		for (const id of rememberedGames()) {
@@ -2518,9 +2517,25 @@
 				forgetGame(id);
 				continue;
 			}
-			break;
+			showHome();
+			return;
+		}
+		const only = onlyRunningGame(await myGames());
+		if (only) {
+			location.replace(`/#game/${encodeURIComponent(only)}`);
+			return;
 		}
 		showHome();
+	}
+
+	/** R142: the caller's games from the server, as summaries; empty when it can't be reached. */
+	async function myGames() {
+		try {
+			const response = await api('/api/my-games');
+			return response.ok ? await response.json() : [];
+		} catch {
+			return [];
+		}
 	}
 
 	function showHome() {
@@ -2840,23 +2855,11 @@
 
 	async function loadYourGames() {
 		const generation = ++yourGamesGeneration;
-		const ids = rememberedGames();
-		const games = await Promise.all(ids.map(async (id) => {
-			try {
-				const response = await api(`/api/games/${encodeURIComponent(id)}`);
-				if (response.status === 403 || response.status === 404) {
-					forgetGame(id); // not this player's game (or gone): don't list it again
-					return null;
-				}
-				return response.ok ? response.json() : null;
-			} catch {
-				return null; // unreachable for now: skip it, keep it for next time
-			}
-		}));
+		const games = await myGames(); // R142: from the server, not from what this browser remembers
 		if (generation !== yourGamesGeneration) {
 			return;
 		}
-		const rows = games.filter(Boolean).map(gameRow);
+		const rows = games.map(gameRow);
 		$('your-games-list').replaceChildren(...rows.map(row => {
 			const li = document.createElement('li');
 			const badge = document.createElement('span');

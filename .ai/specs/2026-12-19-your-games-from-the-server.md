@@ -1,6 +1,6 @@
 # "Your games" from the server
 
-**Date:** 2026-12-19 · **Status:** proposed · **Rule:** R142 (new) · **Builds on:** R119,
+**Date:** 2026-12-19 · **Status:** implemented on `feat/your-games-and-playtest-fixes` · **Rule:** R142 (new) · **Builds on:** R119,
 `implemented/2026-10-29-e02-s05-create-join-start-game.md` ("Your games" follow-up)
 
 ## Why
@@ -51,3 +51,12 @@ The server already knows which games a player is in (`Game.hasPlayer`), so the l
 - A membership index or GSI: not needed until there are many games.
 - Leaving, hiding or archiving a finished game from the list.
 - Showing other players' games or spectating games you're not in (A05 stays: only players see a game).
+
+## Changed while building
+
+- The store has `games()` (every game) instead of `gamesOf(email)`. `YourGamesService` keeps the caller's with
+  `Game.hasPlayer`, so the membership rule stays out of the DynamoDB adapter. The order is `GameStatus.yourGamesRank`.
+- The summary's fields are `id, status, turns, turn, creatorCorporation, corporations` (`BACKWARD_COMPATIBILITY.md`).
+- The Deck's fallback runs on every visit to the home view, not only when the browser remembers a game, or it would never
+  run for a new browser.
+
