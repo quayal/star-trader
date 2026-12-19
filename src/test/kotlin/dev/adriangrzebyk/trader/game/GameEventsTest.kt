@@ -5,6 +5,9 @@ import dev.adriangrzebyk.trader.board.StarSystem.BETA_HYDRI
 import dev.adriangrzebyk.trader.board.StarSystem.GAMMA_LEPORIS
 import dev.adriangrzebyk.trader.board.StarSystem.MU_HERCULIS
 import dev.adriangrzebyk.trader.board.StarSystem.TAU_CETI
+import dev.adriangrzebyk.trader.game.agent.Agent
+import dev.adriangrzebyk.trader.game.agent.AgentPosition
+import dev.adriangrzebyk.trader.game.agent.RecruitedAgent
 import dev.adriangrzebyk.trader.game.news.ActiveTipOff
 import dev.adriangrzebyk.trader.game.news.News
 import dev.adriangrzebyk.trader.game.news.NewsEvent
@@ -114,6 +117,20 @@ class GameEventsTest {
 		assertThat(player(game, "grace@example.com").ships.map { it.name }).doesNotContain("Halcyon")
 		assertThat(game.log.first { it.text == "Halcyon (Vega Lines) was lost to the pirates (rolled 2)" }.notice)
 			.isEqualTo(Notice.setback(NoticeKind.LOST_TO_PIRATES, MU_HERCULIS, listOf("grace@example.com")))
+	}
+
+	@Test
+	fun shouldKillTheAgentsAboardAShipLostToThePirates() {
+		// Creator, 2026-12-19 (R107 revised): Grace's agent rides Halcyon in Mu Herculis's Port; the ship and the agent are lost
+		val aboard = initiative.copy(
+			players = initiative.players.map {
+				if (it.email == "grace@example.com") it.copy(agents = listOf(RecruitedAgent(Agent.JB, AgentPosition.Aboard("Halcyon")))) else it
+			}
+		)
+		val game = takingPlace(TipOff.E12, d6 = listOf(2), from = aboard)
+
+		assertThat(player(game, "grace@example.com").agents).isEmpty()
+		assertThat(game.log.map { it.text }).contains("1 agent aboard Halcyon was killed")
 	}
 
 	@Test

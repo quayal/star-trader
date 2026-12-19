@@ -5,9 +5,10 @@ import {
 	ALL_OFFERED,
 	CLOSED_TEXT,
 	PRICE_EMPTY,
+	FULL_WAREHOUSE_WARNING,
+	NO_SHIP_WARNING,
 	PRICE_ERROR,
 	dictatorText,
-	hasShipAt,
 	isBidding,
 	isClosedRefusal,
 	noOffersText,
@@ -15,6 +16,7 @@ import {
 	offerChoices,
 	offerText,
 	placedText,
+	presenceWarning,
 	refusalText,
 	validatePrice,
 	withdrawLabel,
@@ -23,7 +25,7 @@ import {
 
 const ME = 'me';
 
-function game({ offers = [], positions = [], phase = 'BIDDING', ships = [] } = {}) {
+function game({ offers = [], positions = [], phase = 'BIDDING', ships = [], warehouses = [] } = {}) {
 	return {
 		status: 'RUNNING',
 		turn: { number: 1, phase, doneBidding: [] },
@@ -35,7 +37,7 @@ function game({ offers = [], positions = [], phase = 'BIDDING', ships = [] } = {
 			{ id: ME, ships, marketPositions: positions },
 			{ id: 'other', ships: [{ name: 'Corvid', system: 'GAMMA_LEPORIS' }], marketPositions: [] },
 		],
-		you: { money: 300, ships: [], offers },
+		you: { money: 300, ships: [], offers, warehouses },
 	};
 }
 
@@ -134,12 +136,24 @@ describe('texts', () => {
 	});
 });
 
-describe('hasShipAt', () => {
-	it('looks only at the player’s own ships', () => {
+describe('presenceWarning', () => {
+	it('warns only without a ship of the player’s own there', () => {
 		const g = game({ ships: [{ name: 'Wayfarer', system: 'TAU_CETI' }] });
 
-		assert.equal(hasShipAt(g, 'TAU_CETI', ME), true);
-		assert.equal(hasShipAt(g, 'GAMMA_LEPORIS', ME), false); // another player's ship is there
+		assert.equal(presenceWarning(g, 'TAU_CETI', ME), null);
+		assert.equal(presenceWarning(g, 'GAMMA_LEPORIS', ME), NO_SHIP_WARNING); // another player's ship is there
+	});
+
+	it('does not warn with the player’s warehouse there and free space in it (R49, playtest 2026-11-29)', () => {
+		const g = game({ warehouses: [{ system: 'TAU_CETI', cargoSpaces: 20, cargoUsed: 5 }] });
+
+		assert.equal(presenceWarning(g, 'TAU_CETI', ME), null);
+	});
+
+	it('says a full warehouse can’t take a won buy', () => {
+		const g = game({ warehouses: [{ system: 'TAU_CETI', cargoSpaces: 20, cargoUsed: 20 }] });
+
+		assert.equal(presenceWarning(g, 'TAU_CETI', ME), FULL_WAREHOUSE_WARNING);
 	});
 });
 

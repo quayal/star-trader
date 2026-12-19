@@ -2197,7 +2197,7 @@
 	import { mapFocusText, miniMapNodes, shipRoutes } from './js/map-focus.js';
 	import {
 		NO_SHIP_WARNING,
-		hasShipAt,
+		presenceWarning,
 		isBidding,
 		isClosedRefusal,
 		noOffersText,
@@ -4722,7 +4722,11 @@
 		setControlsDisabled(form, false);
 		form.fields.hidden = goods.length === 0; // the notes say why
 		if (form.warning) {
-			form.warning.hidden = goods.length === 0 || hasShipAt(game, systemId, viewerId);
+			const warning = goods.length === 0 ? null : presenceWarning(game, systemId, viewerId);
+			if (warning && form.warning.textContent !== warning) {
+				form.warning.textContent = warning;
+			}
+			form.warning.hidden = warning === null;
 		}
 	}
 

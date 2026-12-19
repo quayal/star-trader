@@ -961,8 +961,8 @@ data class Player(
 	}
 
 	/**
-	 * This player without their ship [shipName], destroyed in a battle in Space with everything aboard (R77), its agents
-	 * included: they're killed and never come back (R107).
+	 * This player without their ship [shipName], destroyed in a battle in Space (R77) or lost to pirates (E12) with everything
+	 * aboard, its agents included: they're killed and never come back (R107).
 	 */
 	fun loseShip(shipName: String): Player =
 		copy(ships = ships.filterNot { it.name == shipName }, agents = agents.filterNot { it.isAboard(shipName) })

@@ -1505,23 +1505,22 @@ data class Game(
 
 	/**
 	 * Pirates at [system] (E12): every warehouse there is emptied, and each ship in its Port rolls a d6 with [dice]: 4–6 it
-	 * escapes into Space, 1–3 it's lost with its cargo (agents step off into the Port, R107). Each ship's fate is logged.
+	 * escapes into Space, 1–3 it's lost with its cargo and the agents aboard (creator, 2026-12-19: R107 revised). Each
+	 * ship's fate is logged.
 	 */
 	private fun withPiratesAt(system: StarSystem, number: Int, dice: Dice): Game = players.fold(this) { game, owner ->
 		val looted = game.playerOf(owner.email).lootWarehouse(system)
 		looted.player.shipsInPortAt(system).fold(game.withPlayerChanged(looted.player, looted.lines, number)) { current, ship ->
 			val roll = dice.d6()
 			val player = current.playerOf(owner.email)
-			val (changed, line) = if (roll > PIRATE_ESCAPE_ABOVE) {
-				player.landShip(ship.name, ShipLocation.SPACE) to
-					"${ship.name} (${player.corporationName}) escaped the pirates into Space (rolled $roll)"
-			} else {
-				player.confiscateShip(ship.name) to "${ship.name} (${player.corporationName}) was lost to the pirates (rolled $roll)"
-			}
 			if (roll > PIRATE_ESCAPE_ABOVE) {
-				current.withPlayerChanged(changed, listOf(line), number)
+				val line = "${ship.name} (${player.corporationName}) escaped the pirates into Space (rolled $roll)"
+				current.withPlayerChanged(player.landShip(ship.name, ShipLocation.SPACE), listOf(line), number)
 			} else {
-				current.withPlayerNoticed(changed, listOf(line), number, Notice.setback(NoticeKind.LOST_TO_PIRATES, system, listOf(owner.email)))
+				val lines = listOf("${ship.name} (${player.corporationName}) was lost to the pirates (rolled $roll)") +
+					listOfNotNull(player.agentsKilledLog(ship.name))
+				val notice = Notice.setback(NoticeKind.LOST_TO_PIRATES, system, listOf(owner.email))
+				current.withPlayerNoticed(player.loseShip(ship.name), lines, number, notice)
 			}
 		}
 	}
