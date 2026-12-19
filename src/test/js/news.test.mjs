@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { newsAnnouncements, tipOffGroups, tipOffRows, turnHeading, waitingForNews } from '../../main/resources/static/js/news.js';
+import { newsAnnouncements, newsDoneState, tipOffGroups, tipOffRows, turnHeading, waitingForNews } from '../../main/resources/static/js/news.js';
 
 const ME = 'me';
 
@@ -77,3 +77,12 @@ describe('the News screen (R109–R110)', () => {
 		assert.equal(turnHeading(7, 3), 'Turn 7');
 	});
 });
+
+describe('newsDoneState', () => {
+	it('is pending until the player is done, then done, and null outside News (creator, 2026-12-19)', () => {
+		assert.equal(newsDoneState(game(), ME), 'pending');
+		assert.equal(newsDoneState(game({ doneNews: [ME] }), ME), 'done');
+		assert.equal(newsDoneState(game({ phase: 'JUMPS' }), ME), null);
+	});
+});
+

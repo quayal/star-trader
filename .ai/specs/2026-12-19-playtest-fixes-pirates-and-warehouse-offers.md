@@ -24,3 +24,14 @@ on the Deck already counted the warehouse.
 **Now:** the form doesn't warn when the player has a warehouse at the system with free space. With a full warehouse
 and no ship there, it says so instead: "Your warehouse here is full: a won buy is lost unless a ship with free space
 jumps here before Trading." With neither, the old warning stays.
+
+## 3. "Done with the news" in the top bar
+
+**Before:** the button sat at the bottom of the News screen, under the tip-offs and announcements.
+
+**Creator, 2026-12-19:** "make the button done with the news at the top, like done with investment".
+
+**Now:** it's in the top bar's done area beside "I'm done investing", on the Deck, System details, Opportunity,
+Infrastructure and News screens. Once pressed, the bar says "Done with the news: Jumps start once everyone is." The top
+bar also shows the done area on the News screen in other phases, so "I'm done investing" is there too. A refused press
+shows in the top bar's message.

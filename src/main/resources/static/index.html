@@ -824,6 +824,8 @@
 		<button class="btn" id="done-button" type="button" hidden>I'm done bidding</button>
 		<!-- Creator, 2026-11-20: Investment's done button on the Deck and System details too, not only on Infrastructure. -->
 		<button class="btn" id="done-investing-button" type="button" hidden>I'm done investing</button>
+		<!-- Creator, 2026-12-19: News's done button in the top bar too, like Investment's, on every screen. -->
+		<button class="btn" id="news-done-button" type="button" hidden>Done with the news</button>
 		<!-- R102: the player on their Opportunity turn passes it on. -->
 		<button class="btn" id="done-opportunity-button" type="button" hidden>I'm done with opportunities</button>
 		<!-- A live region that stays in the tree: its text appears when the player is done, so it's announced. -->
@@ -1326,7 +1328,6 @@
 					<ul class="corporation__list" id="news-announcements"></ul>
 				</section>
 			</div>
-			<div><button class="btn" id="news-done-button" type="button" hidden>Done with the news</button></div>
 			<p class="message" id="news-message" role="status" tabindex="-1"></p>
 		</div>
 
@@ -2289,7 +2290,7 @@
 	import { assetsView } from './js/assets.js';
 	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines } from './js/account.js';
 	import { corporationName, statusItems } from './js/status.js';
-	import { NO_TIP_OFFS_TEXT, isNews, newsAnnouncements, tipOffGroups } from './js/news.js';
+	import { NEWS_DONE_TEXT, NO_TIP_OFFS_TEXT, newsAnnouncements, newsDoneState, tipOffGroups } from './js/news.js';
 	import { deliveriesDue, expeditionsDue, opportunitiesInAction, opportunityCost, opportunityForms, passengerForms, passengersAboard, specialSales } from './js/opportunities.js';
 	import { bonusFrom, crewBonusText, crewLabel, guideSections, jumpModifierLines } from './js/guide.js';
 	import { TOAST_MS, cardsFrom, evasionFirst, moveCard, noticeCards, toasts, untradedCards } from './js/notices.js';
@@ -2982,9 +2983,10 @@
 		$('nav-news').hidden = false;
 		$('nav-over').href = gameOverLink(game.id);
 		$('nav-over').hidden = !isOver(game); // s09 (E05-S08)
-		if (view !== 'log' && view !== 'trading' && view !== 'fleet' && view !== 'assets' && view !== 'corporations' && view !== 'guide' && view !== 'news') {
+		if (view !== 'log' && view !== 'trading' && view !== 'fleet' && view !== 'assets' && view !== 'corporations' && view !== 'guide') {
 			// "I'm done bidding" (S04-1) and "I'm done investing" (creator, 2026-11-20) on s01 and s02, and on Opportunity and
-			// Infrastructure too, with whose turn it is (creator, 2026-11-25).
+			// Infrastructure too, with whose turn it is (creator, 2026-11-25); "Done with the news" there and on News
+			// (creator, 2026-12-19).
 			updateDoneBar(game, view);
 		}
 		updateDecisionAlert(game, view);
@@ -3756,10 +3758,9 @@
 		drawOnce('news-announcements', JSON.stringify(lines), () => lines.length === 0
 			? [element('li', { class: 'muted' }, 'Nothing announced this turn.')]
 			: lines.map(line => element('li', {}, line)));
-		$('news-done-button').hidden = !isNews(game) || (game.turn.doneNews ?? []).includes(viewerId);
 	}
 
-	$('news-done-button').addEventListener('click', () => gameAction('news/done', null, 'news-message', 'Done: Jumps start once everyone is.'));
+	$('news-done-button').addEventListener('click', () => gameAction('news/done', null, 'done-message'));
 
 	/** The Guide (playtest, 2026-11-20): drawn once the rules have loaded; they never change, so once is enough. */
 	function renderGuide() {
@@ -6494,11 +6495,14 @@
 		const investState = infrastructureState(game, viewerId);
 		$('done-button').hidden = !bidding || isDone(game, viewerId);
 		$('done-investing-button').hidden = investState !== 'invest';
+		const newsState = newsDoneState(game, viewerId);
+		$('news-done-button').hidden = newsState !== 'pending';
 		const opportunityTurn = isMyOpportunityTurn(game, viewerId) && !collecting;
 		$('done-opportunity-button').hidden = !opportunityTurn;
 		const text = bidding && isDone(game, viewerId) ? DONE_TEXT
 			: collecting ? COLLECT_ELSEWHERE_TEXT
 			: investState === 'done' ? infrastructureStatusText(game, viewerId)
+			: newsState === 'done' ? NEWS_DONE_TEXT
 			: isOpportunity(game) && !opportunityTurn ? opportunityStatusText(game, viewerId) : '';
 		if ($('done-text').textContent !== text) {
 			$('done-text').textContent = text; // only on a change, so the live region isn't re-announced every poll
@@ -6508,7 +6512,7 @@
 		if ($('collect-link').textContent !== OPPORTUNITY_LINK_TEXT) {
 			$('collect-link').textContent = OPPORTUNITY_LINK_TEXT;
 		}
-		$('done-bar').hidden = !bidding && !collecting && investState !== 'invest' && investState !== 'done' && !isOpportunity(game) && !$('done-message').textContent;
+		$('done-bar').hidden = !bidding && !collecting && investState !== 'invest' && investState !== 'done' && !newsState && !isOpportunity(game) && !$('done-message').textContent;
 	}
 
 	async function signalDone() {

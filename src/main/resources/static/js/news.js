@@ -13,6 +13,17 @@ export function isNews(game) {
 	return game?.status === 'RUNNING' && game.turn?.phase === 'NEWS';
 }
 
+/** The top bar's line once the player is done with the News (creator, 2026-12-19: the button is in the top bar). */
+export const NEWS_DONE_TEXT = 'Done with the news: Jumps start once everyone is.';
+
+/** Where the player stands in News (R109): 'pending' until they press done, then 'done'; null outside News. */
+export function newsDoneState(game, playerId) {
+	if (!isNews(game)) {
+		return null;
+	}
+	return (game.turn.doneNews ?? []).includes(playerId) ? 'done' : 'pending';
+}
+
 /** Who the News is waiting for (R109): "you" first, then the other players not yet done, by corporation. */
 export function waitingForNews(game, playerId) {
 	if (!isNews(game)) {
