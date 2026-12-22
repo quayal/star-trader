@@ -30,3 +30,24 @@ export function shownTrades(trades, expanded) {
 	const shown = expanded ? trades : trades.slice(0, SHORT_LIST);
 	return { shown, more: trades.length - shown.length };
 }
+
+export const NO_SYSTEM_TRADES_TEXT = 'No trades here yet.';
+
+/**
+ * Every player's trades at [systemId] in [log], newest first, for the system's page (creator, 2026-12-20): public like the
+ * log lines they come from (R18). `{ turn: 'T3', corporation: 'Vega Lines', verb: 'sold', tone: 'sell', goods: 'FOOD',
+ * text: '3 at 9 HT each (27 HT)' }`; [players] name the corporations.
+ */
+export function systemTrades(log, systemId, players) {
+	return (log ?? [])
+		.filter(entry => entry.trade?.system === systemId)
+		.map(({ turn, trade }) => ({
+			turn: `T${turn}`,
+			corporation: (players ?? []).find(player => player.id === trade.playerId)?.corporationName ?? trade.playerId,
+			verb: trade.type === 'SELL' ? 'sold' : 'bought',
+			tone: trade.type === 'SELL' ? 'sell' : 'buy',
+			goods: trade.goods,
+			text: `${trade.units} at ${trade.price} HT each (${trade.units * trade.price} HT)`,
+		}))
+		.reverse();
+}

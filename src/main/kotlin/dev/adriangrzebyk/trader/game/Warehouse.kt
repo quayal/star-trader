@@ -113,6 +113,16 @@ data class Warehouse(
 	/** This warehouse with [count] more blocks (R45): what it holds stays. */
 	fun addBlocks(count: Int): Warehouse = copy(blocks = blocks + count)
 
+	/**
+	 * This warehouse with [other], at the same system, merged into it (D39: a warehouse bought from another player): the
+	 * blocks, the goods and the stored modules add up, so what each held still fits.
+	 */
+	fun mergedWith(other: Warehouse): Warehouse {
+		require(other.system == system) { "Only warehouses at one system merge." }
+		val goods = (cargo.keys + other.cargo.keys).associateWith { (cargo[it] ?: 0) + (other.cargo[it] ?: 0) }
+		return copy(blocks = blocks + other.blocks, cargo = goods, modules = modules + other.modules)
+	}
+
 	override fun cargoName(): String = "Your warehouse at ${system.displayName}"
 
 	override fun lots(): List<GoodsLot> =

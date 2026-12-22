@@ -124,7 +124,7 @@ class GameControllerTest {
 				"p1", 0, emptyList(), emptyList(), emptyList(), null, null, null, emptyList(), null, null, null, null, null,
 				AssetsResponseDto(0, 0, 0, emptyList(), emptyList(), emptyList()),
 				null, emptyList(), 10, emptyList(), emptyList(), null, emptyList(), null, null, emptyList(), emptyList(), emptyList(), emptyList(),
-				emptyList(), null
+				emptyList(), null, emptyList(), null, null, emptyList()
 			)
 		)
 	}
@@ -234,6 +234,27 @@ class GameControllerTest {
 		assertThat(rows.filter { it.id in listOf(hosted.id, asked.id, own.id) }.map { it.id to it.standing })
 			.containsExactly(own.id to "IN", asked.id to "ASKED", hosted.id to "NONE")
 		assertThat(rows.single { it.id == hosted.id }.creator).isEqualTo(CreatorResponseDto("Ada", "Orion Freight"))
+	}
+
+	@Test
+	fun shouldListTheCallersOwnGamesWithTheRunningOneFirst() {
+		// R142: the server lists them, so a new browser or address still finds a started game
+		restTestClient.get().uri("/api/my-games").exchange().expectStatus().isUnauthorized
+		val (_, joinerToken, running) = startedGame("my-games")
+		val lobby = createdGame(joinerToken)
+		val elsewhere = createdGame(signIn("my-games-stranger@example.com"))
+
+		val answer = restTestClient.get().uri("/api/my-games").header("Authorization", "Bearer $joinerToken").exchange()
+			.expectStatus().isOk.expectBody(String::class.java).returnResult().responseBody!!
+		val rows = restTestClient.get().uri("/api/my-games").header("Authorization", "Bearer $joinerToken").exchange()
+			.expectBody(Array<YourGameResponseDto>::class.java).returnResult().responseBody!!.toList()
+
+		assertThat(answer).doesNotContain("@example.com")
+		assertThat(rows.map { it.id }).containsExactly(running, lobby.id).doesNotContain(elsewhere.id)
+		assertThat(rows.first().status).isEqualTo("RUNNING")
+		assertThat(rows.first().turn).isEqualTo(1)
+		assertThat(rows.first().corporations).containsExactly("Adrian Star Traders", "Grace Freight")
+		assertThat(rows.last().turn).isNull()
 	}
 
 	@Test
@@ -412,7 +433,7 @@ class GameControllerTest {
 			TurnResponseDto(
 				1, "BIDDING",
 				emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null, null, emptyList(), emptyList(), null, emptyList(), emptyList(),
-				null, null, emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null
+				null, null, emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null, null
 			)
 		)
 		assertThat(started.you!!.money).isEqualTo(300)
@@ -670,7 +691,7 @@ class GameControllerTest {
 					"p2"
 				),
 				emptyList(), emptyList(), emptyList(), emptyList(), null, null, emptyList(), emptyList(), null, emptyList(), emptyList(), null, null,
-				emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null
+				emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null, null
 			)
 		)
 
@@ -1531,6 +1552,36 @@ class GameControllerTest {
 		restTestClient.post().uri("/api/games/{id}/loan", gameId).header("Authorization", "Bearer $owner")
 			.contentType(MediaType.APPLICATION_JSON).body("""{"amount": 10, "term": 5}""").exchange()
 			.expectStatus().isBadRequest.expectBody(String::class.java).isEqualTo("You already have a loan; repay it before taking another.")
+
+		// D44: money sent to the other player shows in the two ledgers, and nowhere in the public log
+		val send = { body: String ->
+			restTestClient.post().uri("/api/games/{id}/money/send", gameId).header("Authorization", "Bearer $owner")
+				.contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+		}
+		val before = pollGame(other, gameId).expectBody(GameResponseDto::class.java).returnResult().responseBody!!
+		send("""{"playerId": "${before.you!!.id}", "amount": 1.5}""").expectStatus().isBadRequest
+			.expectBody(String::class.java).isEqualTo("Enter a whole number of HT, 1 or more.")
+		send("""{"playerId": "${before.you!!.id}", "amount": 5}""").expectStatus().isOk
+		val after = pollGame(other, gameId).expectBody(GameResponseDto::class.java).returnResult().responseBody!!
+		assertThat(after.you!!.money).isEqualTo(before.you!!.money + 5)
+		assertThat(after.you!!.ledger.first().reason).startsWith("Received from ")
+		assertThat(after.log).isEqualTo(before.log)
+
+		// D41: only the borrower sees it can be undone; undone, the money is back as it was, and once only
+		val action = borrowed.you!!.undoable.single()
+		assertThat(action).isEqualTo(UndoableActionResponseDto(action.id, "Loan of 100 HT", -100, null))
+		assertThat(pollGame(other, gameId).expectBody(GameResponseDto::class.java).returnResult().responseBody!!.you!!.undoable).isEmpty()
+		val undo = { token: String ->
+			restTestClient.post().uri("/api/games/{id}/undo/{action}", gameId, action.id).header("Authorization", "Bearer $token").exchange()
+		}
+		undo(other).expectStatus().isEqualTo(HttpStatus.CONFLICT)
+			.expectBody(String::class.java).isEqualTo("This can't be undone any more.")
+		val undone = undo(owner).expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
+		assertThat(undone.you!!.loan!!.loan).isNull()
+		assertThat(undone.you!!.money).isEqualTo(borrowed.you!!.money - 100 - 5)
+		assertThat(undone.you!!.undoable).isEmpty()
+		undo(owner).expectStatus().isEqualTo(HttpStatus.CONFLICT)
+			.expectBody(String::class.java).isEqualTo("This can't be undone any more.")
 	}
 
 	@Test

@@ -103,6 +103,24 @@ class DynamoDbGameStoreTest {
 	}
 
 	@Test
+	fun shouldListEveryGameWithItsLogButNoOtherKindOfItem() {
+		// R142: a lobby and a started game, beside a session and a notepad as the real table holds them
+		store.create(game)
+		store.create(Game.lobby("game-2", 20, creator))
+		val picker = FakeStartingSystemPicker(
+			StarSystem.TAU_CETI to StarSystem.BETA_HYDRI,
+			StarSystem.GAMMA_LEPORIS to StarSystem.MU_HERCULIS
+		)
+		val joined = store.update("game-2") { it.addPlayer(Player.newcomer("joiner@example.com", "Joiner", "Joiner Corp")) }
+		val started = store.update("game-2") { StartingShips(picker).placedIn(joined.start(creator.email)) }
+		listOf("session#abc", "notepad#game-1#creator@example.com").forEach { id ->
+			client.putItem { it.tableName(tableName).item(mapOf("id" to AttributeValue.fromS(id), "text" to AttributeValue.fromS("x"))) }
+		}
+
+		assertThat(store.games()).containsExactlyInAnyOrder(game, started)
+	}
+
+	@Test
 	fun shouldKeepGamesSeparateById() {
 		val other = game.copy(id = "game-2", turns = 5)
 		store.create(game)

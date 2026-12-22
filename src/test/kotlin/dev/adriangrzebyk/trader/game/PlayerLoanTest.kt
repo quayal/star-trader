@@ -1,12 +1,10 @@
 package dev.adriangrzebyk.trader.game
 
 import dev.adriangrzebyk.trader.board.Goods
-import dev.adriangrzebyk.trader.board.StarSystem.GAMMA_LEPORIS
 import dev.adriangrzebyk.trader.board.StarSystem.MU_HERCULIS
 import dev.adriangrzebyk.trader.board.StarSystem.TAU_CETI
 import dev.adriangrzebyk.trader.game.loan.Loan
 import dev.adriangrzebyk.trader.game.loan.LoanTerm
-import dev.adriangrzebyk.trader.game.loan.SeizedUnits
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -88,54 +86,75 @@ class PlayerLoanTest {
 	}
 
 	@Test
-	fun shouldCollectFromCashWhenItCoversTheLoanAndSeizeNothing() {
+	fun shouldCollectFromCashWhenItCoversTheLoan() {
 		// R94-1
-		val (collected, collection) = player.takeLoan(200, LoanTerm.FOUR, 1).collectLoan(prices)
+		val (collected, collection) = player.takeLoan(200, LoanTerm.FOUR, 1).collectLoan()
 
 		assertThat(collected.money).isEqualTo(300)
 		assertThat(collected.loan).isNull()
-		assertThat(collection.seizedAnything()).isFalse()
+		assertThat(collection.wasWrittenOff()).isFalse()
 		assertThat(collection.logText("Orion Freight")).isNull()
 	}
 
 	@Test
-	fun shouldSeizeTheMostValuableShipsFirstThenFactoryUnitsAndWriteOffTheRest() {
-		// R94: 40 cash; Lantern, a Leviathan, goes before the starting Wayfarer; then the ISO units at Tau Ceti before the
-		// POLY ones at Gamma Leporis, which sell for less.
-		val lantern = Ship.commission("Lantern", TAU_CETI, Hull.LEVIATHAN, emptyList(), CrewClass.D, 1).leaveYard()
-		// Enough that two ISO units are needed after both ships, with a little surplus.
-		val owed = 40 + lantern.saleValue() + player.ships[0].saleValue() + 2 * isoUnit - 5
-		val owing = player.copy(
-			money = 40,
-			ships = listOf(player.ships[0], lantern),
-			factories = listOf(Factory(GAMMA_LEPORIS, Goods.POLY, 2, 0), Factory(TAU_CETI, Goods.ISO, 3, 0)),
-			loan = Loan(owed, 10, 1, LoanTerm.FOUR)
-		)
+	fun shouldTakeOnlyCashAndWriteOffTheRest() {
+		// D39: nothing is seized; the player chose what to sell before the loan fell due
+		val owing = player.copy(money = 40, factories = listOf(Factory(TAU_CETI, Goods.ISO, 3, 0)), loan = Loan(500, 25, 1, LoanTerm.FOUR))
 
-		val (collected, collection) = owing.collectLoan(prices)
+		val (collected, collection) = owing.collectLoan()
 
-		// 40 cash + Lantern + Wayfarer leaves the rest to cover with ISO units.
-		val left = owed - 40 - lantern.saleValue() - player.ships[0].saleValue()
-		val units = (left + isoUnit - 1) / isoUnit
-		assertThat(collection.ships).containsExactly("Lantern", "Wayfarer")
-		assertThat(collection.factoryUnits).containsExactly(SeizedUnits(TAU_CETI, Goods.ISO, units))
-		assertThat(collection.writtenOff).isZero()
-		assertThat(collected.ships).isEmpty()
-		assertThat(collected.money).isEqualTo(units * isoUnit - left)
-		assertThat(collected.factoryAt(TAU_CETI, Goods.ISO)!!.size).isEqualTo(3 - units)
+		assertThat(collection.collected).isEqualTo(40)
+		assertThat(collection.writtenOff).isEqualTo(460)
+		assertThat(collected.money).isZero()
+		assertThat(collected.loan).isNull()
+		assertThat(collected.ships).hasSize(2)
+		assertThat(collected.factories).hasSize(1)
 		assertThat(collection.logText("Orion Freight"))
-			.isEqualTo("Orion Freight's loan fell due: Lantern, Wayfarer and $units u of the ISO factory at Tau Ceti seized")
+			.isEqualTo("Orion Freight's loan fell due and couldn't be paid in full; the rest is written off.")
 	}
 
 	@Test
-	fun shouldWriteOffWhatNothingIsLeftToCover() {
-		val broke = player.copy(money = 0, ships = emptyList(), loan = Loan(500, 25, 1, LoanTerm.FOUR))
+	fun shouldOweTheLoanAndUnpaidInterestOnlyInTheTurnItFallsDue() {
+		// R94, D39: taken in turn 1 for 4 turns, it falls due in turn 5, with that turn's interest unless paid
+		val borrowed = player.takeLoan(200, LoanTerm.FOUR, 1)
 
-		val (collected, collection) = broke.collectLoan(prices)
+		assertThat(borrowed.loanOwedIn(4, false)).isNull()
+		assertThat(borrowed.loanOwedIn(5, true)).isEqualTo(200)
+		assertThat(borrowed.loanOwedIn(5, false)).isEqualTo(200 + borrowed.loan!!.interest)
+	}
 
-		assertThat(collection.writtenOff).isEqualTo(500)
-		assertThat(collected.money).isZero()
-		assertThat(collected.loan).isNull()
+	@Test
+	fun shouldRefuseDoneWhileShortOfALoanDueUnlessNothingIsLeftToSell() {
+		val owing = player.copy(money = 40)
+
+		assertThatThrownBy { owing.checkLoanCovered(100) }
+			.hasMessage("Your loan of 100 HT falls due this Investment and you have 40 HT. ${Player.SELL_FIRST}")
+		owing.copy(ships = emptyList()).checkLoanCovered(100)
+		owing.checkLoanCovered(null)
+		player.checkLoanCovered(100)
+	}
+
+	@Test
+	fun shouldRefuseSpendingBelowALoanDueButNotEarning() {
+		val after = player.copy(money = 90)
+
+		assertThatThrownBy { after.checkSpendingAllowed(300, 100) }
+			.hasMessage("Your loan of 100 HT falls due this Investment: you can't spend below it. You'd have 90 HT.")
+		after.checkSpendingAllowed(300, 50)
+		after.checkSpendingAllowed(80, 100)
+		after.checkSpendingAllowed(300, null)
+	}
+
+	@Test
+	fun shouldPayAFineFromCashOnceShortOnlyWhenNothingIsLeftToSell() {
+		// R129, D39
+		assertThatThrownBy { player.copy(money = 40).payFine(100) }.hasMessage("Your fine is 100 HT and you have 40 HT. ${Player.SELL_FIRST}")
+
+		val (paid, settled) = player.copy(money = 40, ships = emptyList()).payFine(100)
+
+		assertThat(paid.money).isZero()
+		assertThat(settled.writtenOff).isEqualTo(60)
+		assertThat(settled.fineLogText("Orion Freight")).isEqualTo("Orion Freight couldn't pay its fine in full; the rest is written off.")
 	}
 
 	@Test

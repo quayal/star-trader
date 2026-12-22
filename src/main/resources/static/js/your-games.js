@@ -1,8 +1,8 @@
 /*
- * "Your games" (E02-S05 follow-up): the games this browser has opened as a member, so a player who
- * leaves a lobby can get back to it. Kept in localStorage next to the session token, most recent
- * first. The list is per browser, not per player: the screen re-checks each game with the server,
- * and a game that answers 403 or 404 is forgotten.
+ * "Your games": since R142 the server lists every game the player is in (GET /api/my-games), so a new
+ * browser or address still finds a started game. This browser also remembers the games it opened, in
+ * localStorage next to the session token, most recent first, only so the Deck can go back to the last
+ * one (E02-S05 follow-up); a game that answers 403 or 404 is forgotten.
  */
 
 import { lengthText } from './game.js';
@@ -50,11 +50,21 @@ export function latestGame(storage = defaultStorage()) {
 	return rememberedGames(storage)[0] ?? null;
 }
 
-/** One "Your games" row. Plain text only: the page puts it in with textContent. */
+/**
+ * One "Your games" row from a GET /api/my-games summary (R142): a running game says which turn it's on. Plain text only:
+ * the page puts it in with textContent.
+ */
 export function gameRow(game) {
+	const length = game.status === 'RUNNING' && game.turn ? `Turn ${game.turn} of ${game.turns}` : lengthText(game.turns);
 	return {
 		href: `/#game/${encodeURIComponent(game.id)}`,
 		status: STATUS_NAMES[game.status] ?? game.status,
-		details: `${lengthText(game.turns)} · ${game.players.map(p => p.corporationName).join(', ')}`,
+		details: `${length} · ${game.corporations.join(', ')}`,
 	};
+}
+
+/** The game the Deck opens when this browser remembers none (R142): the player's only running game, or null. */
+export function onlyRunningGame(games) {
+	const running = games.filter(game => game.status === 'RUNNING');
+	return running.length === 1 ? running[0].id : null;
 }

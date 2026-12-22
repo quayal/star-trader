@@ -32,8 +32,15 @@ import dev.adriangrzebyk.trader.game.battle.SalvoOutcome
 import dev.adriangrzebyk.trader.game.battle.SalvoResult
 import dev.adriangrzebyk.trader.game.battle.SalvoRolls
 import dev.adriangrzebyk.trader.game.control.ControlAudit
+import dev.adriangrzebyk.trader.game.control.FineOwed
+import dev.adriangrzebyk.trader.game.loan.Loan
+import dev.adriangrzebyk.trader.game.loan.LoanTerm
 import dev.adriangrzebyk.trader.game.sabotage.Sabotage
 import dev.adriangrzebyk.trader.game.sabotage.SabotageTarget
+import dev.adriangrzebyk.trader.game.sale.AssetOffer
+import dev.adriangrzebyk.trader.game.sale.OfferedAsset
+import dev.adriangrzebyk.trader.game.undo.PlayerChange
+import dev.adriangrzebyk.trader.game.undo.UndoableAction
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -43,6 +50,14 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue
 class TurnItemTest {
 
 	private val offer = Offer("grace@example.com", StarSystem.TAU_CETI, Goods.POLY, OfferType.SELL, 12)
+	private val undoable = UndoableAction(
+		1,
+		"ada@example.com",
+		"Loan of 100 HT",
+		null,
+		null,
+		PlayerChange(100, 0, emptyList(), emptyList(), emptyList(), emptyList(), Loan(100, 4, 4, LoanTerm.FOUR))
+	)
 	private val turn = Turn(
 		number = 4,
 		phase = TurnPhase.BIDDING,
@@ -111,6 +126,13 @@ class TurnItemTest {
 		hangarAsk = HangarAsk(listOf("Wayfarer", "Meridian"), true),
 		controlled = listOf("ada@example.com"),
 		controlAudit = ControlAudit("grace@example.com", listOf("ada@example.com", "kim@example.com"), null),
+		assetOffers = listOf(
+			AssetOffer(1, "ada@example.com", "grace@example.com", OfferedAsset.WarehouseAt(StarSystem.TAU_CETI), 50),
+			AssetOffer(2, "ada@example.com", "kim@example.com", OfferedAsset.FactoryOf(StarSystem.TAU_CETI, Goods.ISO), 60),
+			AssetOffer(3, "grace@example.com", "kim@example.com", OfferedAsset.ShipNamed("Meridian"), 70)
+		),
+		fineOwed = FineOwed("ada@example.com", 200),
+		undoable = listOf(undoable),
 		resolution = Resolution(
 			MarketGood(StarSystem.TAU_CETI, Goods.POLY),
 			6,
@@ -128,6 +150,19 @@ class TurnItemTest {
 	@Test
 	fun shouldReadATurnStoredBeforeTheParkingHangarAsNotAskingAnything() {
 		assertThat(TurnItem(TurnItem(turn).attributes - "hangarAsk").toTurn().hangarAsk).isNull()
+	}
+
+	@Test
+	fun shouldReadATurnStoredBeforePlayersChoseWhatToSellAsHavingNoOffersOrFine() {
+		val old = TurnItem(TurnItem(turn).attributes - "assetOffers" - "fineOwed").toTurn()
+
+		assertThat(old.assetOffers).isEmpty()
+		assertThat(old.fineOwed).isNull()
+	}
+
+	@Test
+	fun shouldReadATurnStoredBeforeUndoAsHavingNothingToUndo() {
+		assertThat(TurnItem(TurnItem(turn).attributes - "undoable").toTurn().undoable).isEmpty()
 	}
 
 	@Test
@@ -281,6 +316,8 @@ class TurnItemTest {
 			limpyAsk = null,
 			limpyUsedBy = emptyList(),
 			hangarAsk = HangarAsk(listOf("Wayfarer"), false),
+			assetOffers = listOf(AssetOffer(1, "ada@example.com", "grace@example.com", OfferedAsset.ShipNamed("Wayfarer"), 70)),
+			fineOwed = FineOwed("ada@example.com", 200),
 			controlled = listOf("grace@example.com"),
 			controlAudit = ControlAudit("grace@example.com", emptyList(), "ada@example.com")
 		)
@@ -344,6 +381,50 @@ class TurnItemTest {
 				"sabotages" to AttributeValue.fromL(emptyList()),
 				"recruitedBy" to AttributeValue.fromL(listOf(AttributeValue.fromS("grace@example.com"))),
 				"challengedBy" to AttributeValue.fromL(listOf(AttributeValue.fromS("ada@example.com"))),
+				"assetOffers" to AttributeValue.fromL(
+					listOf(
+						AttributeValue.fromM(
+							mapOf(
+								"id" to AttributeValue.fromN("1"),
+								"seller" to AttributeValue.fromS("ada@example.com"),
+								"buyer" to AttributeValue.fromS("grace@example.com"),
+								"price" to AttributeValue.fromN("70"),
+								"kind" to AttributeValue.fromS("SHIP"),
+								"ship" to AttributeValue.fromS("Wayfarer")
+							)
+						)
+					)
+				),
+				"fineOwed" to AttributeValue.fromM(mapOf("email" to AttributeValue.fromS("ada@example.com"), "amount" to AttributeValue.fromN("200"))),
+				"undoable" to AttributeValue.fromL(
+					listOf(
+						AttributeValue.fromM(
+							mapOf(
+								"id" to AttributeValue.fromN("1"),
+								"player" to AttributeValue.fromS("ada@example.com"),
+								"label" to AttributeValue.fromS("Loan of 100 HT"),
+								"change" to AttributeValue.fromM(
+									mapOf(
+										"money" to AttributeValue.fromN("100"),
+										"reputation" to AttributeValue.fromN("0"),
+										"ships" to AttributeValue.fromL(emptyList()),
+										"warehouses" to AttributeValue.fromL(emptyList()),
+										"factories" to AttributeValue.fromL(emptyList()),
+										"passengerGroups" to AttributeValue.fromL(emptyList()),
+										"loanTaken" to AttributeValue.fromM(
+											mapOf(
+												"amount" to AttributeValue.fromN("100"),
+												"interest" to AttributeValue.fromN("4"),
+												"takenInTurn" to AttributeValue.fromN("4"),
+												"term" to AttributeValue.fromS("FOUR")
+											)
+										)
+									)
+								)
+							)
+						)
+					)
+				),
 				"agentOffers" to AttributeValue.fromL(
 					listOf(
 						AttributeValue.fromM(

@@ -31,6 +31,15 @@ data class Factory(val system: StarSystem, val goods: Goods, val size: Int, val 
 	/** This factory with [units] more units a turn (R46): there is no cap. */
 	fun addUnits(units: Int): Factory = copy(size = size + units)
 
+	/**
+	 * This factory with [other], of the same goods at the same system, merged into it (D39: a factory bought from another
+	 * player): the units add up, and the longer of the two disabled times stays.
+	 */
+	fun mergedWith(other: Factory): Factory {
+		require(other.isFor(system, goods)) { "Only factories of one good at one system merge." }
+		return copy(size = size + other.size, disabledTurns = maxOf(disabledTurns, other.disabledTurns))
+	}
+
 	/** What selling one unit pays (R96): 5 × the good's current price at the factory's own system, [prices]. */
 	fun salePricePerUnit(prices: MarketPrices): Int = SALE_PRICE_MULTIPLIER * prices.priceOf(MarketGood(system, goods))
 

@@ -14,6 +14,7 @@ import {
 	isMyOpportunityTurn,
 	loanPreview,
 	openLoanText,
+	opportunityOrder,
 	opportunityStatusText,
 	PLAN_OPPORTUNITY_TEXT,
 	waitTurnText,
@@ -31,7 +32,7 @@ import {
 
 const ME = 'p1';
 
-function game({ opportunist = 'p2', doneOpportunity = [], owedChoices = [], players = 3, you = {} } = {}) {
+function game({ opportunist = 'p2', doneOpportunity = [], owedChoices = [], players = 3, you = {}, turnOrder = ['p3', 'p2', 'p1'] } = {}) {
 	const all = [
 		{ id: 'p1', corporationName: 'Orion Freight', ships: [], warehouses: [], factories: [], agentsOnOwn: [] },
 		{
@@ -49,7 +50,7 @@ function game({ opportunist = 'p2', doneOpportunity = [], owedChoices = [], play
 	return {
 		id: 'g1',
 		status: 'RUNNING',
-		turn: { number: 2, phase: 'OPPORTUNITY', opportunist, doneOpportunity, owedChoices },
+		turn: { number: 2, phase: 'OPPORTUNITY', opportunist, doneOpportunity, owedChoices, turnOrder },
 		players: all,
 		board: [
 			{ id: 'TAU_CETI', name: 'Tau Ceti', legalSystem: 2 },
@@ -58,6 +59,18 @@ function game({ opportunist = 'p2', doneOpportunity = [], owedChoices = [], play
 		you,
 	};
 }
+
+// Creator, 2026-12-20: the Opportunity order on its screen, as the Jumps order is on Jumps.
+describe('opportunityOrder', () => {
+	it('lists the players in turn order: done, on turn now, or to come; nothing outside Opportunity', () => {
+		assert.deepEqual(opportunityOrder(game({ doneOpportunity: ['p3'], turnOrder: ['p3', 'p2', null, 'p1'] })), [
+			{ corporation: 'Kessler Cargo', state: 'done' },
+			{ corporation: 'Vega Lines', state: 'now' },
+			{ corporation: 'Orion Freight', state: 'to come' },
+		]);
+		assert.deepEqual(opportunityOrder({ ...game(), turn: { ...game().turn, phase: 'INVESTMENT' } }), []);
+	});
+});
 
 describe('the Opportunity turn (R102)', () => {
 	it('says whose turn it is and that the viewer comes after them', () => {

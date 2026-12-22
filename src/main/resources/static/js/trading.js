@@ -450,17 +450,47 @@ export function tradeForm(game, playerId) {
 }
 
 /**
+ * Creator, 2026-12-20: the current resolution's new price against its good's price at the other systems that trade it,
+ * `{ level, low, high, note }`: [level] 'high' above their average (a good price to sell), 'low' below it (a good price
+ * to buy), else 'even'; [note] says so in words. Null without a resolution or another system trading the good.
+ */
+export function wholesalePrice(game) {
+	const current = resolution(game);
+	if (!current?.good || current.newPrice == null) {
+		return null;
+	}
+	const { good, newPrice: price } = current;
+	const others = (game.board ?? [])
+		.filter(system => system.id !== good.system)
+		.map(system => system.market.find(entry => entry.goods === good.goods)?.price)
+		.filter(other => other != null);
+	if (others.length === 0) {
+		return null;
+	}
+	const low = Math.min(...others);
+	const high = Math.max(...others);
+	const average = others.reduce((sum, other) => sum + other, 0) / others.length;
+	const level = price > average ? 'high' : price < average ? 'low' : 'even';
+	const range = low === high ? `${low} HT` : `${low}–${high} HT`;
+	const verdict = { high: `: ${price} HT is a good price to sell.`, low: `: ${price} HT is a good price to buy.`, even: '.' }[level];
+	return { level, low, high, note: `${good.goods} is ${range} at the other systems${verdict}` };
+}
+
+/**
  * E05-S05-4: the wholesale form for [playerId] when the wholesale step waits for them, else null; shaped like [tradeForm]
- * so the same split, warning and checks apply. [type] is the Buy or Sell they chose; null picks one they can trade (Buy
- * first). [max] is theirs for that type, after money and cargo, at most 5 u (R37, R12, R10); with 0, [cannot] says why,
- * and they can still pass.
+ * so the same split, warning and checks apply. [type] is the Buy or Sell they chose; null picks the way the price favours
+ * ([wholesalePrice], creator 2026-12-20): Sell at a high price when they have some to sell, Buy at a low one when they can
+ * afford some, else one they can trade (Buy first). [max] is theirs for that type, after money and cargo, at most 5 u
+ * (R37, R12, R10); with 0, [cannot] says why, and they can still pass. [priceNote] compares the price with the other systems.
  */
 export function wholesaleForm(game, playerId, type) {
 	const maxes = game.you?.wholesaleMax;
 	if (awaitingWholesaler(game) !== playerId || !maxes) {
 		return null;
 	}
-	const chosen = type ?? (maxes.buy > 0 || maxes.sell === 0 ? 'BUY' : 'SELL');
+	const verdict = wholesalePrice(game);
+	const favoured = verdict?.level === 'high' && maxes.sell > 0 ? 'SELL' : verdict?.level === 'low' && maxes.buy > 0 ? 'BUY' : null;
+	const chosen = type ?? favoured ?? (maxes.buy > 0 || maxes.sell === 0 ? 'BUY' : 'SELL');
 	const max = chosen === 'SELL' ? maxes.sell : maxes.buy;
 	const current = resolution(game);
 	const { good } = current;
@@ -476,6 +506,7 @@ export function wholesaleForm(game, playerId, type) {
 		max,
 		ships,
 		heading: `As ${wholesaleRole(game, playerId)}, buy or sell up to 5 u of ${good.goods} at the new price, ${price} HT?`,
+		priceNote: verdict?.note ?? '',
 		amountLabel: `Amount to ${verb(chosen)} (u)`,
 		help: `${chosen === 'SELL' ? 'You get' : 'You pay'} ${price} HT each, from 1 to ${max}. ${WHOLESALE_HELP}`,
 		shipsLegend: shipsLegend(ships, good),

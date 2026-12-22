@@ -111,8 +111,9 @@ export function maxFactoryUnits(game, factory) {
 /**
  * The raise buttons on the viewer's own Corporations card (creator, 2026-11-19): null when they can't buy now, else
  * `{ raised, buttons }`. Once a connection was raised this Investment, `raised` is [RAISED_TEXT] and there are no
- * buttons. Otherwise one `{ kind, label, disabled, reason }` per connection, "Raise Political to 4 — 40 HT", disabled
- * with the reason at 10 or when the money doesn't cover it (R83).
+ * buttons. Otherwise one `{ kind, name, level, cost, label, disabled, reason }` per connection, "Raise Political to 4 —
+ * 40 HT", disabled with the reason at 10 or when the money doesn't cover it (R83). Since 2026-12-20 each is a plus at the
+ * end of its 10-segment bar, [label] its accessible name.
  */
 export function raiseButtons(game) {
 	if (!canBuy(game)) {
@@ -124,13 +125,37 @@ export function raiseButtons(game) {
 	const money = game.you.money ?? 0;
 	const buttons = (game.you.invest.connections ?? []).map(entry => {
 		const name = KINDS.find(kind => kind.kind === entry.kind)?.name ?? entry.name;
+		const facts = { kind: entry.kind, name, level: entry.level, cost: entry.cost ?? null };
 		if (entry.cost == null) {
-			return { kind: entry.kind, label: `Raise ${name}`, disabled: true, reason: `${name} is at 10, the most there is.` };
+			return { ...facts, label: `Raise ${name}`, disabled: true, reason: `${name} is at 10, the most there is.` };
 		}
 		const label = `Raise ${name} to ${entry.level + 1} — ${entry.cost} HT`;
 		return entry.cost > money
-			? { kind: entry.kind, label, disabled: true, reason: `You have ${money} HT.` }
-			: { kind: entry.kind, label, disabled: false, reason: '' };
+			? { ...facts, label, disabled: true, reason: `You have ${money} HT.` }
+			: { ...facts, label, disabled: false, reason: '' };
 	});
 	return { raised: '', buttons };
+}
+
+/** The most a connection can reach (R82, R83), and so the segments in its bar. */
+export const CONNECTION_MAX = 10;
+
+/**
+ * A player's connections as bars (creator, 2026-12-20): `{ kind, name, level }` per kind, in [KINDS] order, for the
+ * 10-segment bars on every Corporations card.
+ */
+export function connectionBars(connections) {
+	return KINDS.map(kind => ({ kind: kind.kind, name: kind.name, level: connections?.[kind.id] ?? 0 }));
+}
+
+/**
+ * The question before a raise (creator, 2026-12-20) for [button], one of [raiseButtons]' own: `{ title, text, yes }`
+ * for the shared "Do you want to…?" dialog.
+ */
+export function raiseQuestion(button) {
+	return {
+		title: 'Do you want to increase connections?',
+		text: `${button.name} ${button.level} → ${button.level + 1} for ${button.cost} HT. You can raise one connection once per Investment, and it can't be undone.`,
+		yes: 'Yes, increase',
+	};
 }

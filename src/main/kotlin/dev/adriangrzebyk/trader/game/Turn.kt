@@ -9,8 +9,11 @@ import dev.adriangrzebyk.trader.game.battle.BattleInterception
 import dev.adriangrzebyk.trader.game.battle.BattleReport
 import dev.adriangrzebyk.trader.game.battle.Interception
 import dev.adriangrzebyk.trader.game.control.ControlAudit
+import dev.adriangrzebyk.trader.game.control.FineOwed
 import dev.adriangrzebyk.trader.game.sabotage.Sabotage
 import dev.adriangrzebyk.trader.game.sabotage.SabotageTarget
+import dev.adriangrzebyk.trader.game.sale.AssetOffer
+import dev.adriangrzebyk.trader.game.undo.UndoableAction
 
 /**
  * The turn a running game is in and its phase (R41: a game starts in turn 1, Bidding).
@@ -48,6 +51,7 @@ import dev.adriangrzebyk.trader.game.sabotage.SabotageTarget
  * resolution that asked. [hangarAsk] is the Parking Hangar question the jumping player has to answer first (R127), public so
  * everyone sees what the game waits for (D09). [controlled] lists the players whose reputation Control has examined (R129), and
  * [controlAudit] the control waiting for another player to back the one it examines; both public and empty outside Control.
+ * [undoable] are the actions their players may still undo (D41), each private to its player.
  */
 data class Turn(
 	val number: Int,
@@ -84,7 +88,10 @@ data class Turn(
 	val reachedOffers: List<Offer> = emptyList(),
 	val hangarAsk: HangarAsk? = null,
 	val controlled: List<String> = emptyList(),
-	val controlAudit: ControlAudit? = null
+	val controlAudit: ControlAudit? = null,
+	val assetOffers: List<AssetOffer> = emptyList(),
+	val fineOwed: FineOwed? = null,
+	val undoable: List<UndoableAction> = emptyList()
 ) {
 
 	/** [email]'s own offers this turn: the only offers a player may be shown before Trading starts (R17, A05). */
@@ -345,13 +352,10 @@ data class Turn(
 		copy(battle = changed, battleReport = battleReport?.hitsPlaced(ships, destroyed))
 
 	/**
-	 * This turn after [tries] (R72): like a jump, each is the trying ship's move for the turn, and it's remembered for any
-	 * battle later this turn (R86).
+	 * This turn after [tries], remembered for any battle later this turn (R86). A try doesn't use the trying ship's jump: it
+	 * didn't move, so it may still jump in its owner's slot (R72, changed by the creator 2026-12-20).
 	 */
-	fun recordInterceptionTries(tries: List<BattleInterception>): Turn = copy(
-		jumpedShips = jumpedShips + tries.map { it.interceptor }.filterNot { it in jumpedShips },
-		interceptionTries = interceptionTries + tries
-	)
+	fun recordInterceptionTries(tries: List<BattleInterception>): Turn = copy(interceptionTries = interceptionTries + tries)
 
 	/** Whether [ship] has already jumped this turn (each ship jumps at most once, R26). */
 	fun hasJumped(ship: Ship): Boolean = ship.name in jumpedShips
@@ -432,8 +436,25 @@ data class Turn(
 	/** Refusing an Opportunity action out of turn (R04, R102): "It's Vega Lines's Opportunity turn." */
 	fun opportunistWaitingText(names: CorporationNames): String = "It's ${names.of(currentOpportunist())}'s Opportunity turn."
 
-	/** This turn after [email]'s Opportunity turn ended (R102): the next player in the turn order is on. */
-	fun endOpportunityTurn(email: String): Turn = copy(doneOpportunity = doneOpportunity + email)
+	/** This turn after [email]'s Opportunity turn ended (R102): the next player in the turn order is on, and what [email] did is final (D41). */
+	fun endOpportunityTurn(email: String): Turn =
+		copy(doneOpportunity = doneOpportunity + email, undoable = undoable.filterNot { it.playerEmail == email })
+
+	/** This turn with [action] undoable (D41), numbered after the others. */
+	fun withUndoable(action: UndoableAction): Turn = copy(undoable = undoable + action.withId((undoable.maxOfOrNull { it.id } ?: 0) + 1))
+
+	/** The actions [email] may still undo (D41), newest first. */
+	fun undoableBy(email: String): List<UndoableAction> = undoable.filter { it.playerEmail == email }.reversed()
+
+	/** [email]'s action [id] (D41), refused once it's undone or final. */
+	fun undoableAction(email: String, id: Int): UndoableAction =
+		undoableBy(email).firstOrNull { it.id == id } ?: throw InvalidGameOperationException("This can't be undone any more.")
+
+	/** Whether a loan taken after [action] was given against what it added (R90, D41). */
+	fun hasLoanBackedBy(action: UndoableAction): Boolean = undoable.any { action.backsLoanOf(it) }
+
+	/** This turn once [action] was undone (D41). */
+	fun withoutUndoable(action: UndoableAction): Turn = copy(undoable = undoable.filterNot { it.id == action.id })
 
 	/** Whether Opportunity can close (R102): everyone is done, and no choice owed out of turn, like a ship's hits, is open. */
 	fun isOpportunityOver(): Boolean = phase == TurnPhase.OPPORTUNITY && opportunist() == null && sabotages.none { it.awaitsHits() }
@@ -445,11 +466,68 @@ data class Turn(
 		connectionsRaised = emptyList(),
 		reputationBought = emptyList(),
 		interestPaid = emptyList(),
-		agentOffers = emptyList()
+		agentOffers = emptyList(),
+		undoable = emptyList()
 	)
 
-	/** Investment → Control (R128): nobody's reputation examined yet. */
-	fun toControl(): Turn = copy(phase = TurnPhase.CONTROL, controlled = emptyList(), controlAudit = null)
+	/** Investment → Control (R128): nobody's reputation examined yet; offers nobody answered in Investment lapse (D39), and what was done in it is final (D41). */
+	fun toControl(): Turn = copy(
+		phase = TurnPhase.CONTROL,
+		controlled = emptyList(),
+		controlAudit = null,
+		assetOffers = emptyList(),
+		agentOffers = emptyList(),
+		fineOwed = null,
+		undoable = emptyList()
+	)
+
+	/** This turn with [offer] open (D39), numbered after the others; it replaces the seller's open offer of the same asset. */
+	fun withAssetOffered(offer: AssetOffer): Turn {
+		val id = (assetOffers.maxOfOrNull { it.id } ?: 0) + 1
+		return copy(assetOffers = assetOffers.filterNot { it.sameAssetAs(offer) } + offer.withId(id))
+	}
+
+	/** The open offer [id] (D39), refused when it's gone: answered, withdrawn or lapsed. */
+	fun assetOffer(id: Int?): AssetOffer =
+		assetOffers.firstOrNull { it.id == id } ?: throw InvalidGameOperationException("This offer is no longer open.")
+
+	/** This turn without [offer] (D39): answered or withdrawn. */
+	fun withoutAssetOffer(offer: AssetOffer): Turn = copy(assetOffers = assetOffers.filterNot { it.id == offer.id })
+
+	/** This turn without [email]'s open offers (D39): made to raise a fine they've paid now. */
+	fun withoutAssetOffersBy(email: String): Turn = copy(assetOffers = assetOffers.filterNot { it.sellerEmail == email })
+
+	/** The open offers [email] made or was made (D39): private to the two players in each. */
+	fun assetOffersConcerning(email: String): List<AssetOffer> = assetOffers.filter { it.concerns(email) }
+
+	/** This turn with [fine] owed, Control waiting for it (D39), or none once it's paid. */
+	fun withFineOwed(fine: FineOwed?): Turn = copy(fineOwed = fine)
+
+	/** Whether Control waits for [email] to pay a fine (D39): they may sell to the bank and to other players meanwhile. */
+	fun waitsForFineOf(email: String): Boolean = phase == TurnPhase.CONTROL && fineOwed?.isOwedBy(email) == true
+
+	/**
+	 * Refuses selling unless it's Investment, or Control waiting on [email]'s fine (D39): the only times a player may
+	 * sell to the bank or offer to another player.
+	 */
+	fun requireSelling(email: String) {
+		if (phase == TurnPhase.CONTROL && !waitsForFineOf(email)) {
+			throw InvalidGameOperationException("In Control, only a player paying a fine can sell.")
+		}
+		if (phase != TurnPhase.CONTROL) {
+			requireInvesting()
+		}
+	}
+
+	/** What [email] has promised to pay but hasn't yet (D44): their initiative bid (R27) until Bidding closes, else 0. */
+	fun promisedBy(email: String): Int = if (phase == TurnPhase.BIDDING) bidAmountOf(email) else 0
+
+	/** Refuses [email] giving money away while Control waits for their fine (D39, D44). */
+	fun requireNoFineOwedBy(email: String) {
+		if (waitsForFineOf(email)) {
+			throw InvalidGameOperationException("Pay your fine before you send money.")
+		}
+	}
 
 	/** Whether [email]'s reputation has been examined this Control (R129). */
 	fun hasBeenControlled(email: String): Boolean = email in controlled
@@ -529,14 +607,21 @@ data class Turn(
 
 	/** This turn with [offer]'s agent offered (R106), replacing an earlier offer of the same agent; [offer]'s id is made here. */
 	fun withAgentOffered(offer: AgentOffer): Turn {
-		requireOpportunity()
+		requireAgentSales()
 		val id = (agentOffers.maxOfOrNull { it.id } ?: 0) + 1
 		return copy(agentOffers = agentOffers.filterNot { it.agent == offer.agent } + offer.withId(id))
 	}
 
-	/** The agent offer [id], refused when it's gone (answered, or expired when Opportunity closed). */
+	/** Refuses agent sales outside Opportunity (R106), Investment and Control (D39), the phases they may happen in. */
+	private fun requireAgentSales() {
+		if (phase != TurnPhase.OPPORTUNITY && phase != TurnPhase.INVESTMENT && phase != TurnPhase.CONTROL) {
+			throw InvalidGameOperationException("Agents are sold in Opportunity or Investment.")
+		}
+	}
+
+	/** The agent offer [id], refused when it's gone (answered, or expired when its phase closed: R106, D39). */
 	fun agentOffer(id: Int?): AgentOffer {
-		requireOpportunity()
+		requireAgentSales()
 		return agentOffers.firstOrNull { it.id == id } ?: throw InvalidGameOperationException("This offer is no longer open.")
 	}
 

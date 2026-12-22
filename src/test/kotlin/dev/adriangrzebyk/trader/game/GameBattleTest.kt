@@ -163,16 +163,32 @@ class GameBattleTest {
 	}
 
 	@Test
-	fun shouldUseUpTheJumpOfAShipThatTriedToIntercept() {
-		// R72: Wayfarer tried and failed; it can't jump in Ada's slot.
+	fun shouldKeepTheJumpOfAShipThatTriedToInterceptAndFailed() {
+		// R72 (changed 2026-12-20): Wayfarer tried, failed and never moved; it may still jump in Ada's slot.
 		val game = arrived.answerInterception("ada@example.com", "Wayfarer", dice(1, 6))
 			.landShip("grace@example.com", ShipLocation.PORT, LANDS_SAFELY)
 			.answerHangar("grace@example.com", false)
 			.finishJumping("grace@example.com")
 
-		assertThat(game.turn!!.jumpedShips).contains("Wayfarer")
-		assertThatThrownBy { game.jumpShip("ada@example.com", "Wayfarer", MU_HERCULIS, JUMPS_SUCCEED) }
-			.isInstanceOf(InvalidJumpException::class.java)
+		assertThat(game.turn!!.jumpedShips).doesNotContain("Wayfarer")
+		assertThat(game.jumpShip("ada@example.com", "Wayfarer", MU_HERCULIS, JUMPS_SUCCEED).turn!!.jumpedShips).contains("Wayfarer")
+	}
+
+	@Test
+	fun shouldKeepTheJumpOfAnInterceptorThatFoughtAndStayedInSpace() {
+		// R72 (changed 2026-12-20): the creator's case: Wayfarer intercepted, fought, stayed in Space, and jumps in its turn.
+		val game = fighting
+			.giveBattleOrders("ada@example.com", listOf(breakAway("Wayfarer")), dice())
+			.giveBattleOrders("grace@example.com", listOf(fire("Meridian", "Wayfarer")), dice())
+			.landAfterBattle("ada@example.com", mapOf("Wayfarer" to ShipLocation.SPACE), LANDS_SAFELY)
+			.landAfterBattle("grace@example.com", mapOf("Meridian" to ShipLocation.PLANET), LANDS_SAFELY)
+			.jumpShip("grace@example.com", "Halcyon", BETA_HYDRI, JUMPS_SUCCEED)
+			.landShip("grace@example.com", ShipLocation.PORT, LANDS_SAFELY)
+			.answerHangar("grace@example.com", false)
+			.let { if (it.turn!!.jumper() == "grace@example.com") it.finishJumping("grace@example.com") else it }
+
+		assertThat(game.turn!!.jumper()).isEqualTo("ada@example.com")
+		assertThat(game.jumpShip("ada@example.com", "Wayfarer", MU_HERCULIS, JUMPS_SUCCEED).turn!!.jumpedShips).contains("Wayfarer")
 	}
 
 	@Test

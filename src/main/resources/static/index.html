@@ -43,6 +43,8 @@
 		}
 		.topbar h1 { font-size: var(--text-heading); margin-bottom: var(--space-hairline); }
 		.topbar p { color: var(--text-muted); margin: 0; }
+		.topbar #loan-short { flex-basis: 100%; color: var(--status-warn); }
+		#loan-short:empty { display: none; }
 		.topbar__done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-related); }
 		/* .btn sets its own display, so hidden must win explicitly (lessons 2026-10-30). */
 		.topbar__done[hidden], .topbar__done > [hidden] { display: none; }
@@ -314,6 +316,18 @@
 		.invest-cell { text-align: right; white-space: nowrap; }
 		.invest-row td, .invest-row th { color: var(--text-muted); }
 		.corporation__actions { display: grid; gap: var(--space-group); margin-top: var(--space-group); }
+		/* Creator, 2026-12-20: each connection a 10-segment bar; on the viewer's card in Investment a plus raises it. */
+		.conn-bars { display: grid; gap: var(--space-hairline); }
+		.conn-bar { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2ch 2.2em; align-items: center; gap: var(--space-group); }
+		.conn-bar__segments { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+		.conn-bar__segment { height: 12px; border-radius: 2px; background: var(--surface-raised); border: var(--border-width) solid transparent; }
+		.conn-bar__segment.is-filled { background: var(--accent-selected); }
+		.conn-bar__segment.is-pending { background: transparent; border: var(--border-width) dashed var(--accent-selected); }
+		.conn-bar__level { font-weight: 700; text-align: right; }
+		.conn-bar__plus { min-width: 2.2em; padding: 0 var(--space-hairline); font-weight: 700; }
+		.conn-bar__plus[aria-pressed="true"] { border-color: var(--accent-selected); box-shadow: var(--glow-selected); }
+		.conn-bar__note { grid-column: 2 / -1; font-size: var(--text-caption); }
+		.conn-raise { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-group); }
 		.corporation__action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-group); }
 		/* Notifications (creator, 2026-11-18): interception and battle cards, your-move cards, and fading toasts. */
 		.notice {
@@ -421,35 +435,58 @@
 		.map-route__chance[data-level="high"] { fill: var(--jump-high); }
 		.map-route__chance[data-level="mid"] { fill: var(--jump-mid); }
 		.map-route__chance[data-level="low"] { fill: var(--jump-low); }
-		/* The mini-map: in the side column of Market and Jumps, kept in view, never over the table; a button that opens the big map. */
-		.jumps__side { display: flex; flex-direction: column; gap: var(--space-panel); align-self: stretch; }
-		.jumps__side .map-host { position: sticky; top: var(--space-panel); }
-		.market__side { display: grid; gap: var(--space-panel); position: sticky; top: var(--space-panel); }
+		/*
+		 * 2026-12-20: the mini-map floats in the window's top-right corner on Market and Jumps, small and light, and grows
+		 * while the pointer rests on it or it has focus. The top bar and Market's sticky inspector keep its corner free.
+		 */
+		.view, .topbar { --minimap-width: 120px; --minimap-height: 110px; }
+		.market__side { display: grid; gap: var(--space-panel); position: sticky; top: calc(var(--minimap-height) + 2 * var(--space-panel)); }
 		.market__side .market-inspector { position: static; }
+		body:has(#minimap:not([hidden])) .topbar { padding-right: calc(var(--minimap-width) + 2 * var(--space-panel)); }
 		.minimap {
-			display: grid; gap: var(--space-hairline); width: 100%; max-width: 280px; padding: var(--space-related);
-			background: var(--surface-panel); color: var(--text-primary); text-align: left; cursor: zoom-in;
-			border: var(--border-width) solid var(--border-control); border-radius: var(--radius-panel);
+			position: fixed; top: var(--space-panel); right: var(--space-panel); z-index: 9;
+			display: grid; gap: var(--space-hairline); width: var(--minimap-width); padding: var(--space-hairline);
+			background: var(--surface-float); backdrop-filter: blur(6px); color: var(--text-primary); text-align: left; cursor: zoom-in;
+			border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-panel);
+			transition: width var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
 		}
 		.minimap[hidden] { display: none; }
-		.minimap:hover, .minimap:focus-visible { border-color: var(--accent-selected); box-shadow: var(--glow-selected); }
-		.minimap__head { display: flex; justify-content: space-between; font-weight: 700; }
-		.minimap__key { padding: 0 var(--space-hairline); border: var(--border-width) solid var(--border-control); border-radius: 4px; color: var(--text-muted); }
+		.minimap.is-expanded { width: 360px; padding: var(--space-related); border-color: var(--accent-selected); box-shadow: var(--glow-selected); }
+		.minimap:focus-visible { border-color: var(--accent-selected); }
+		.minimap__head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+		.minimap__title, .minimap__focus { display: none; }
+		.minimap.is-expanded .minimap__title { display: inline; }
+		.minimap.is-expanded .minimap__focus { display: block; font-size: var(--text-caption); color: var(--text-muted); }
+		.minimap:not(.is-expanded) .minimap__head { position: absolute; top: var(--space-hairline); right: var(--space-hairline); }
+		.minimap__key { padding: 0 var(--space-hairline); border: var(--border-width) solid var(--border-control); border-radius: 4px; color: var(--text-muted); font-size: var(--text-caption); }
 		.minimap__map svg { display: block; width: 100%; height: auto; }
-		.minimap .map-edge { stroke-width: 3; }
-		.minimap .minimap__route { stroke: var(--status-live); stroke-width: 6; }
+		.minimap .map-edge { stroke-width: 5; }
+		.minimap .minimap__route { stroke: var(--status-live); stroke-width: 8; }
 		.minimap circle { fill: var(--surface-page); stroke: var(--border-control); stroke-width: 6; }
-		.minimap .is-origin circle { stroke: var(--status-live); stroke-width: 12; }
-		.minimap .is-marked circle { stroke: var(--accent-selected); stroke-width: 14; }
-		.minimap .is-hover circle { stroke: var(--accent-selected); stroke-width: 12; stroke-dasharray: 24 14; }
-		.minimap text { fill: var(--text-primary); font-family: var(--font-display); font-size: 56px; font-weight: 700; }
-		.minimap .minimap__ships { fill: var(--node-ship-marker-own); }
-		/* One column: the map shrinks to a "Map M" button that opens the big one. */
+		.minimap .is-origin circle { stroke: var(--status-live); stroke-width: 14; }
+		.minimap .is-marked circle { stroke: var(--accent-selected); stroke-width: 16; }
+		.minimap .is-hover circle { stroke: var(--accent-selected); stroke-width: 14; stroke-dasharray: 24 14; }
+		/* Initials in both states: small closed (about 10 px on screen), lighter weight open (creator, 2026-12-20). */
+		.minimap text { fill: var(--text-primary); font-family: var(--font-display); font-size: 72px; font-weight: 500; }
+		.minimap.is-expanded .minimap__code { font-size: 52px; font-weight: 400; }
+		.minimap .minimap__ships { fill: var(--node-ship-marker-own); stroke: none; }
+		.minimap .map-route { stroke-width: 7; }
+		.minimap .map-route.is-chosen { stroke-width: 12; }
+		.minimap .map-route__pill { fill: var(--surface-panel); stroke-width: 4; }
+		.minimap .map-route__chance { font-family: var(--font-body); font-size: 34px; }
+		/* Closed: the ring and initials; the % routes come with the expanded map. */
+		.minimap:not(.is-expanded) .map-routes { display: none; }
+		.minimap.is-expanded:has(.map-routes) .minimap__route { display: none; }
+		/* One column: no floating map; a "Map M" button at the end of the top bar opens the big one. */
 		@media (max-width: 900px) {
-			.jumps__side .map-host, .market__side { position: static; }
+			.market__side { position: static; }
 			.market__side .market-inspector { position: sticky; } /* still the bottom sheet */
-			.minimap { width: auto; }
-			.minimap__map { display: none; }
+			body:has(#minimap:not([hidden])) .topbar { padding-right: var(--space-panel); }
+			.minimap, .minimap.is-expanded { position: static; width: auto; padding: var(--space-related); box-shadow: none; }
+			.minimap:not(.is-expanded) .minimap__head { position: static; }
+			.minimap .minimap__title { display: inline; }
+			.minimap__head { gap: var(--space-related); }
+			.minimap__map, .minimap .minimap__focus { display: none; }
 		}
 		.map-dialog {
 			width: min(1100px, calc(100vw - 2 * var(--space-panel))); max-height: calc(100vh - 2 * var(--space-panel)); overflow-y: auto;
@@ -824,6 +861,8 @@
 		<button class="btn" id="done-button" type="button" hidden>I'm done bidding</button>
 		<!-- Creator, 2026-11-20: Investment's done button on the Deck and System details too, not only on Infrastructure. -->
 		<button class="btn" id="done-investing-button" type="button" hidden>I'm done investing</button>
+		<!-- Creator, 2026-12-19: News's done button in the top bar too, like Investment's, on every screen. -->
+		<button class="btn" id="news-done-button" type="button" hidden>Done with the news</button>
 		<!-- R102: the player on their Opportunity turn passes it on. -->
 		<button class="btn" id="done-opportunity-button" type="button" hidden>I'm done with opportunities</button>
 		<!-- A live region that stays in the tree: its text appears when the player is done, so it's announced. -->
@@ -838,6 +877,16 @@
 		<!-- Creator, 2026-11-23: the viewer's corporation, big, at the right end, on every game screen. -->
 		<p class="topbar__corporation" id="corporation-name" hidden></p>
 	</div>
+	<!-- D43: a loan due this turn or next that cash doesn't cover, on every game screen. -->
+	<p id="loan-short" role="status"></p>
+	<!-- 2026-12-20: the mini-map floats in the top-right corner on Market and Jumps and grows on hover or focus; a click or M
+	     opens the big map. In the top bar so that on one column it is a "Map M" button at its end. -->
+	<button class="minimap" id="minimap" type="button" aria-haspopup="dialog" aria-describedby="minimap-systems" hidden>
+		<span class="minimap__head"><span class="minimap__title">Map</span> <span class="minimap__key">M</span></span>
+		<span class="minimap__map" id="minimap-map"></span>
+		<span class="minimap__focus" id="minimap-focus"></span>
+		<span class="visually-hidden" id="minimap-systems"></span>
+	</button>
 	<!-- E04-S04: other players' progress as polls bring it in, for screen readers (the screen shows it already). -->
 	<p class="visually-hidden" id="progress-announce" role="status"></p>
 </header>
@@ -967,6 +1016,21 @@
 					<h2 id="deck-account-title">Your account</h2>
 					<ul class="corporation__list account-list" id="deck-account" tabindex="0"></ul>
 					<div><button class="quiet-button" id="deck-account-more" type="button" hidden></button></div>
+					<!-- D44: money to another player, at any time; only the two of them see it. -->
+					<form class="offer-form" id="send-money-form" aria-labelledby="send-money-title" novalidate>
+						<h3 class="field-label" id="send-money-title">Send money</h3>
+						<p class="muted">Only the two of you see it. What it’s for, and whether it comes back, is between you.</p>
+						<div>
+							<label class="field-label" for="send-money-to">To</label>
+							<select class="control" id="send-money-to"></select>
+						</div>
+						<div>
+							<label class="field-label" for="send-money-amount">Amount (HT)</label>
+							<input class="control price-input" id="send-money-amount" inputmode="numeric" autocomplete="off">
+						</div>
+						<div><button class="btn" type="submit">Send</button></div>
+					</form>
+					<p class="message" id="send-money-message" role="status" tabindex="-1"></p>
 				</section>
 				<!-- E04-S01: from Ship-jumps on. Static markup, updated on render, so the chosen place and focus survive the poll. -->
 				<section class="panel" id="turn-order-panel" aria-labelledby="turn-order-title" hidden>
@@ -1154,6 +1218,17 @@
 				</div>
 			</form>
 		</dialog>
+		<!-- Creator, 2026-12-20: "Do you want to…?" before a click that spends or gives away something for good (askFirst). -->
+		<dialog class="notice" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+			<form method="dialog">
+				<h2 id="confirm-title"></h2>
+				<p id="confirm-text"></p>
+				<div class="notice__actions">
+					<button class="btn" id="confirm-yes" type="submit" value="yes"></button>
+					<button class="quiet-button" id="confirm-no" type="submit" value="no">Not now</button>
+				</div>
+			</form>
+		</dialog>
 		<!-- R141: selling warehouse blocks, opened by its row's Sell button. When the rest holds less, the player chooses what to drop. -->
 		<dialog class="notice" id="warehouse-sell-dialog" aria-labelledby="warehouse-sell-title" aria-describedby="warehouse-sell-text">
 			<form method="dialog" id="warehouse-sell-form" novalidate>
@@ -1222,12 +1297,6 @@
 			</form>
 		</dialog>
 		<div class="toasts" id="toasts" aria-live="polite"></div>
-		<!-- Playtest 2026-11-30: the map beside the decision on Market and Jumps; a click or M opens it big. -->
-		<button class="minimap" id="minimap" type="button" aria-haspopup="dialog" aria-describedby="minimap-systems" hidden>
-			<span class="minimap__head">Map <span class="minimap__key">M</span></span>
-			<span class="minimap__map" id="minimap-map"></span>
-			<span class="visually-hidden" id="minimap-systems"></span>
-		</button>
 		<dialog class="map-dialog" id="map-dialog" aria-labelledby="map-dialog-title">
 			<div class="map-dialog__head">
 				<h2 id="map-dialog-title">Map</h2>
@@ -1326,7 +1395,6 @@
 					<ul class="corporation__list" id="news-announcements"></ul>
 				</section>
 			</div>
-			<div><button class="btn" id="news-done-button" type="button" hidden>Done with the news</button></div>
 			<p class="message" id="news-message" role="status" tabindex="-1"></p>
 		</div>
 
@@ -1350,6 +1418,13 @@
 			<h2 class="system__title" id="fleet-panel-title" tabindex="-1">Fleet</h2>
 			<!-- E09-S06-2: what a refit or a sale did, kept outside the ship panels, which are redrawn. -->
 			<p class="message" id="fleet-message" role="status" tabindex="-1" hidden></p>
+			<!-- D41: what the viewer did and may still undo; the message stays when the last one goes and the panel hides. -->
+			<section class="panel" id="undo-fleet-panel" aria-labelledby="undo-fleet-title" hidden>
+				<h3 id="undo-fleet-title">You can still undo</h3>
+				<p class="muted" id="undo-fleet-note"></p>
+				<ul class="corporation__list" id="undo-fleet-list"></ul>
+			</section>
+			<p class="message" id="undo-fleet-message" role="status" tabindex="-1"></p>
 			<div class="fleet__ships" id="fleet-ships"></div>
 			<p class="muted">Only you see what your ships are made of and what they carry.</p>
 			<!-- Why the buy form only plans now: not Investment (creator, 2026-11-23). -->
@@ -1445,8 +1520,6 @@
 						<div class="ship-cards" id="jumps-ships" role="radiogroup" aria-labelledby="jumps-ships-title"></div>
 						<div class="jumps-finish"><button class="btn" id="finish-button" type="button" hidden>Finish jumping</button></div>
 					</section>
-					<!-- Playtest 2026-11-30: the mini-map, kept in view beside the table. -->
-					<div class="map-host" id="jumps-map-host"></div>
 				</div>
 				<section class="panel" aria-labelledby="jumps-table-title">
 					<h3 id="jumps-table-title">Destinations</h3>
@@ -1528,8 +1601,6 @@
 					</section>
 				</div>
 				<div class="market__side">
-				<!-- Playtest 2026-11-30: the mini-map above the inspector, the two kept in view together. -->
-				<div class="map-host" id="market-map-host"></div>
 				<aside class="panel market-inspector" id="market-inspector" aria-labelledby="market-inspector-title">
 					<h3 id="market-inspector-title" tabindex="-1">Select a market</h3>
 					<div class="market-detail" id="market-detail"></div>
@@ -1547,6 +1618,18 @@
 		<div class="infrastructure" id="opportunity-screen" hidden>
 			<h2 class="system__title" id="opportunity-title" tabindex="-1">Opportunity</h2>
 			<p class="message" id="opportunity-screen-status" role="status"></p>
+			<!-- Creator, 2026-12-20: the Opportunity order, as the Jumps order on Jumps. -->
+			<section class="panel" id="opportunity-order-panel" aria-labelledby="opportunity-order-title" hidden>
+				<h3 id="opportunity-order-title">Opportunity order</h3>
+				<ol class="jumps-order" id="opportunity-order"></ol>
+			</section>
+			<!-- D41: what the viewer did and may still undo; the message stays when the last one goes and the panel hides. -->
+			<section class="panel" id="undo-opportunity-panel" aria-labelledby="undo-opportunity-title" hidden>
+				<h3 id="undo-opportunity-title">You can still undo</h3>
+				<p class="muted" id="undo-opportunity-note"></p>
+				<ul class="corporation__list" id="undo-opportunity-list"></ul>
+			</section>
+			<p class="message" id="undo-opportunity-message" role="status" tabindex="-1"></p>
 			<!-- R102 (D24): the Opportunity phase, played in turn order; at the top of the screen since 2026-11-24 (creator). Static markup; lists are redrawn only when what they show changes. -->
 			<!-- Creator, 2026-11-25: whose turn it is and "I'm done with opportunities" are in the top bar, as on the Deck. -->
 			<!-- R99: sabotage hits on the viewer's ship, placed at once, out of turn. -->
@@ -1664,6 +1747,13 @@
 
 		<div class="infrastructure" id="infrastructure-panel" hidden>
 			<h2 class="system__title" id="infrastructure-title" tabindex="-1">Infrastructure</h2>
+			<!-- D39: a fine the player's cash doesn't cover: Control waits while they sell what they choose, then they pay. -->
+			<section class="panel fine-panel" id="fine-panel" aria-labelledby="fine-title" hidden>
+				<h3 id="fine-title">Your fine</h3>
+				<p id="fine-text"></p>
+				<div><button class="btn" id="fine-pay" type="button">Pay the fine</button></div>
+				<p class="message" id="fine-message" role="status" tabindex="-1"></p>
+			</section>
 			<section class="panel" id="investment-status-panel" aria-label="Investment">
 				<!-- Creator, 2026-11-25: "I'm done investing" and who the game waits for are in the top bar, as on the Deck. -->
 				<p id="infrastructure-status" role="status" tabindex="-1"></p>
@@ -1676,8 +1766,17 @@
 				<!-- Creator, 2026-11-19: warehouses and factories are bought from the tables below; what the last purchase did. -->
 				<p class="message message--success" id="infra-invest-message" role="status" tabindex="-1"></p>
 			</section>
+			<!-- D41: what the viewer did and may still undo; the message stays when the last one goes and the panel hides. -->
+			<section class="panel" id="undo-infrastructure-panel" aria-labelledby="undo-infrastructure-title" hidden>
+				<h3 id="undo-infrastructure-title">You can still undo</h3>
+				<p class="muted" id="undo-infrastructure-note"></p>
+				<ul class="corporation__list" id="undo-infrastructure-list"></ul>
+			</section>
+			<p class="message" id="undo-infrastructure-message" role="status" tabindex="-1"></p>
 			<section class="panel" id="loan-panel" aria-labelledby="loan-title" hidden>
 				<h3 id="loan-title">Loan</h3>
+				<!-- D39: the player chooses what to sell to cover a loan falling due; nothing is sold for them. -->
+				<p class="message message--warn" id="loan-due" hidden></p>
 				<p class="muted" id="loan-closed"></p>
 				<p id="loan-summary"></p>
 				<div id="loan-open-actions" hidden>
@@ -1738,6 +1837,28 @@
 				<p class="message" id="factory-sale-message" role="status" tabindex="-1"></p>
 			</section>
 			<p class="muted" id="own-assets-none" hidden>You own no warehouses or factories yet.</p>
+			<!-- D39: a whole warehouse, factory or ship to another player, at the price the seller names. -->
+			<section class="panel" id="asset-sale-panel" aria-labelledby="asset-sale-title" hidden>
+				<h3 id="asset-sale-title">Sell to another player</h3>
+				<form class="offer-form" id="asset-sale-form" novalidate>
+					<div>
+						<label class="field-label" for="asset-sale-asset">What</label>
+						<select class="control" id="asset-sale-asset"></select>
+					</div>
+					<div>
+						<label class="field-label" for="asset-sale-buyer">To</label>
+						<select class="control" id="asset-sale-buyer"></select>
+					</div>
+					<div>
+						<label class="field-label" for="asset-sale-price">Price (HT)</label>
+						<input class="control price-input" id="asset-sale-price" inputmode="numeric" value="100">
+					</div>
+					<div><button class="btn" type="submit">Offer</button></div>
+				</form>
+				<p class="muted">They see your offer and can buy it or decline. You can withdraw it until then; offers lapse when the phase ends.</p>
+				<ul class="corporation__list" id="asset-offers"></ul>
+				<p class="message" id="asset-sale-message" role="status" tabindex="-1"></p>
+			</section>
 		</div>
 
 		<!-- s02: System details -->
@@ -1812,6 +1933,8 @@
 								<label class="choice choice--sell"><input type="radio" name="wholesale-type" value="SELL">Sell</label>
 							</div>
 						</fieldset>
+						<!-- Creator, 2026-12-20: the wholesale price against the other systems, which also picks Buy or Sell to start. -->
+						<p class="muted" id="trade-price-note"></p>
 						<p id="trade-cannot"></p>
 						<div id="trade-amount-field">
 							<label class="field-label" for="trade-amount" id="trade-amount-label"></label>
@@ -1866,6 +1989,13 @@
 						<tbody id="system-market"></tbody>
 					</table>
 				</div>
+			</details>
+			<!-- Creator, 2026-12-20: every trade made here, by anyone, newest first (public, R18). -->
+			<details class="panel section" open>
+				<summary>Trades here</summary>
+				<ul class="trade-history" id="system-trades"></ul>
+				<p class="muted" id="system-trades-none"></p>
+				<div><button class="quiet-button" id="system-trades-more" type="button" hidden></button></div>
 			</details>
 			<details class="panel section">
 				<summary>Market positions</summary>
@@ -2023,6 +2153,7 @@
 		isDictatorOf,
 		DICTATOR_MARK,
 		GO_TO_TRADING,
+		resolution as tradingResolution,
 		resolutionTitle,
 		resolutionPriceText,
 		marketPrice,
@@ -2048,6 +2179,9 @@
 		placementTotalText,
 		pointsToPlace,
 		raiseButtons,
+		connectionBars,
+		raiseQuestion,
+		CONNECTION_MAX,
 		validatePlacement
 	} from './js/connections.js';
 	import {
@@ -2155,7 +2289,7 @@
 		hangarQuestion,
 		hangarYesLabel,
 	} from './js/hangar.js';
-	import { loanBox } from './js/loan-box.js';
+	import { loanBox, loanShortWarning } from './js/loan-box.js';
 	import { NOTEPAD_HINT, SAVE_DELAY_MS, canEditNotepad, charactersLeftText, notepadStatus } from './js/notepad.js';
 	import {
 		PLACE_SHIP_BUTTON,
@@ -2173,6 +2307,17 @@
 		backingHeading,
 		backingQuestion,
 	} from './js/control.js';
+	import {
+		assetChoices,
+		assetOfferRows,
+		buyAssetQuestion,
+		buyerChoices,
+		canSell,
+		fineText,
+		loanDueText,
+		payFineQuestion,
+	} from './js/sale.js';
+	import { UNDO_UNTIL_DONE, undoNote, undoRows } from './js/undo.js';
 	import { progressSnapshot, progressText } from './js/progress.js';
 	import {
 		MARKET_LEVELS,
@@ -2197,7 +2342,7 @@
 	import { mapFocusText, miniMapNodes, shipRoutes } from './js/map-focus.js';
 	import {
 		NO_SHIP_WARNING,
-		hasShipAt,
+		presenceWarning,
 		isBidding,
 		isClosedRefusal,
 		noOffersText,
@@ -2251,6 +2396,7 @@
 		validateBlocks,
 		validateCollect,
 		validateUnits,
+		sizeablePurchaseQuestion,
 		warehouseSale,
 		warehouseSaleSummary
 	} from './js/investment.js';
@@ -2270,6 +2416,7 @@
 		loanPreview,
 		openLoanText,
 		OPENS_IN_INVESTMENT,
+		opportunityOrder,
 		opportunityStatusText,
 		publicAgentLines,
 		corporationAgentLines,
@@ -2285,15 +2432,15 @@
 		waitTurnText,
 	} from './js/opportunity.js';
 	import { BID_CLOSED_TEXT, BID_HINT, bidButtonLabel, bidLine, bidStatus, initiativeRolls, initiativeText, validateBid } from './js/initiative.js';
-	import { NO_TRADES_TEXT, shownTrades, yourTrades } from './js/trades.js';
+	import { NO_SYSTEM_TRADES_TEXT, NO_TRADES_TEXT, shownTrades, systemTrades, yourTrades } from './js/trades.js';
 	import { assetsView } from './js/assets.js';
-	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines } from './js/account.js';
+	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines, moneyReceivedTexts, sendMoneyQuestion } from './js/account.js';
 	import { corporationName, statusItems } from './js/status.js';
-	import { NO_TIP_OFFS_TEXT, isNews, newsAnnouncements, tipOffGroups } from './js/news.js';
+	import { NEWS_DONE_TEXT, NO_TIP_OFFS_TEXT, newsAnnouncements, newsDoneState, tipOffGroups, unlearnedTipOffsWarning } from './js/news.js';
 	import { deliveriesDue, expeditionsDue, opportunitiesInAction, opportunityCost, opportunityForms, passengerForms, passengersAboard, specialSales } from './js/opportunities.js';
 	import { bonusFrom, crewBonusText, crewLabel, guideSections, jumpModifierLines } from './js/guide.js';
 	import { TOAST_MS, cardsFrom, evasionFirst, moveCard, noticeCards, toasts, untradedCards } from './js/notices.js';
-	import { forgetGame, gameRow, latestGame, rememberGame, rememberedGames } from './js/your-games.js';
+	import { forgetGame, gameRow, onlyRunningGame, rememberGame, rememberedGames } from './js/your-games.js';
 	import { OPEN_GAMES_POLL_MS, openGameRow, requestOutcome } from './js/open-games.js';
 
 	const UNREACHABLE = "We couldn't reach the server. Try again.";
@@ -2360,6 +2507,7 @@
 
 	function setTitle(title, subtitle) {
 		$('status-strip').hidden = true; // shown again by a running game's render
+		showText('loan-short', '');
 		$('corporation-name').hidden = true;
 		$('page-title').textContent = title;
 		$('page-subtitle').textContent = subtitle;
@@ -2411,6 +2559,9 @@
 				$(id).close('stale'); // about the game being left
 			}
 		}
+		if ($('confirm-dialog').open) {
+			$('confirm-dialog').close('stale'); // asked about the game being left: never sends it
+		}
 		if ($('done-confirm-dialog').open) {
 			$('done-confirm-dialog').close('stale'); // asked about the game being left: never signals done
 		}
@@ -2443,13 +2594,11 @@
 		$('nav-news').hidden = true;
 		$('nav-over').hidden = true;
 		$('decision-alert').hidden = true; // the next running game's render shows it again if needed
-		if (view === 'home' && latestGame()) {
-			openLatestGame();
+		if (view === 'home') {
+			openLatestGame(); // the last game, or the only running one (R142); otherwise the Deck
 			return;
 		}
-		if (view === 'home') {
-			showHome();
-		} else if (view === 'new') {
+		if (view === 'new') {
 			$('nav-new').setAttribute('aria-current', 'page');
 			setTitle('Lobby', 'Join an open game, create one, or pick up one of yours.');
 			loadOpenGames();
@@ -2500,7 +2649,8 @@
 	/**
 	 * Deck takes a player back to the game they were last in ("Your games", E02-S05 follow-up), but only
 	 * one they are a member of: with another player's games still remembered in this browser, jumping
-	 * straight there would offer them "Join this game" on someone else's game.
+	 * straight there would offer them "Join this game" on someone else's game. A browser that remembers
+	 * none of theirs opens their only running game, if they have exactly one (R142).
 	 */
 	async function openLatestGame() {
 		for (const id of rememberedGames()) {
@@ -2518,9 +2668,25 @@
 				forgetGame(id);
 				continue;
 			}
-			break;
+			showHome();
+			return;
+		}
+		const only = onlyRunningGame(await myGames());
+		if (only) {
+			location.replace(`/#game/${encodeURIComponent(only)}`);
+			return;
 		}
 		showHome();
+	}
+
+	/** R142: the caller's games from the server, as summaries; empty when it can't be reached. */
+	async function myGames() {
+		try {
+			const response = await api('/api/my-games');
+			return response.ok ? await response.json() : [];
+		} catch {
+			return [];
+		}
 	}
 
 	function showHome() {
@@ -2840,23 +3006,11 @@
 
 	async function loadYourGames() {
 		const generation = ++yourGamesGeneration;
-		const ids = rememberedGames();
-		const games = await Promise.all(ids.map(async (id) => {
-			try {
-				const response = await api(`/api/games/${encodeURIComponent(id)}`);
-				if (response.status === 403 || response.status === 404) {
-					forgetGame(id); // not this player's game (or gone): don't list it again
-					return null;
-				}
-				return response.ok ? response.json() : null;
-			} catch {
-				return null; // unreachable for now: skip it, keep it for next time
-			}
-		}));
+		const games = await myGames(); // R142: from the server, not from what this browser remembers
 		if (generation !== yourGamesGeneration) {
 			return;
 		}
-		const rows = games.filter(Boolean).map(gameRow);
+		const rows = games.map(gameRow);
 		$('your-games-list').replaceChildren(...rows.map(row => {
 			const li = document.createElement('li');
 			const badge = document.createElement('span');
@@ -2979,13 +3133,14 @@
 		$('nav-news').hidden = false;
 		$('nav-over').href = gameOverLink(game.id);
 		$('nav-over').hidden = !isOver(game); // s09 (E05-S08)
-		if (view !== 'log' && view !== 'trading' && view !== 'fleet' && view !== 'assets' && view !== 'corporations' && view !== 'guide' && view !== 'news') {
+		if (view !== 'log' && view !== 'trading' && view !== 'fleet' && view !== 'assets' && view !== 'corporations' && view !== 'guide') {
 			// "I'm done bidding" (S04-1) and "I'm done investing" (creator, 2026-11-20) on s01 and s02, and on Opportunity and
-			// Infrastructure too, with whose turn it is (creator, 2026-11-25).
+			// Infrastructure too, with whose turn it is (creator, 2026-11-25); "Done with the news" there and on News
+			// (creator, 2026-12-19).
 			updateDoneBar(game, view);
 		}
 		updateDecisionAlert(game, view);
-		updateMap(game, view); // playtest 2026-11-30: the corner map on Market and Jumps
+		updateMap(game, view); // the floating corner map, on every game screen but the Deck (creator, 2026-12-20)
 		updateLanding(game); // on every game screen: a reload or a later visit opens it again (S03-6)
 		updateHangar(game); // likewise (R127), once the landing is done
 		updateBacking(game); // and the reputation control question (R129)
@@ -2993,6 +3148,7 @@
 		updateBattleReport(game); // likewise, until the viewer dismisses what the last battle round did
 		updateNotices(game); // interception and battle cards, your move, and toasts (creator, 2026-11-18)
 		updateAgentOfferPopup(game); // playtest 2026-11-21: an agent offered to the viewer, to buy or decline
+		updateAssetOfferPopup(game); // D39: likewise a warehouse, factory or ship offered to them
 		updateInvestDialog(game); // closes itself once Investment does (creator, 2026-11-19)
 		views.game.classList.add('view--wide');
 		const key = JSON.stringify([view, systemId, game.status, game.turn, game.players, game.board, game.you, game.log.length]); // the log only grows at its end
@@ -3294,6 +3450,7 @@
 	function renderStatusStrip(game) {
 		const items = statusItems(game, bonusFrom(rules));
 		$('status-strip').hidden = items.length === 0;
+		showText('loan-short', loanShortWarning(game));
 		const corporation = corporationName(game);
 		$('corporation-name').textContent = corporation;
 		$('corporation-name').hidden = corporation === '';
@@ -3438,7 +3595,23 @@
 		const button = $('deck-account-more');
 		button.hidden = more === 0 && !expanded;
 		button.textContent = expanded ? 'Show fewer' : `Show all (${more} more)`;
+		$('send-money-form').hidden = game.status !== 'RUNNING' || Boolean(game.players.find(player => player.id === viewerId)?.eliminated);
+		fillSelect('send-money-to', buyerChoices(game, viewerId));
 	}
+
+	$('send-money-form').addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const gameId = currentGameId;
+		const playerId = $('send-money-to').value;
+		const question = sendMoneyQuestion(lastGame, playerId, $('send-money-amount').value);
+		setActionMessage('send-money-message', question.error ?? '', Boolean(question.error));
+		if (question.error || !await askFirst(question) || gameId !== currentGameId) {
+			return;
+		}
+		if (await gameAction('money/send', { playerId, amount: question.amount }, 'send-money-message', `Sent ${question.amount} HT to ${question.to}.`)) {
+			$('send-money-amount').value = '';
+		}
+	});
 
 	/** Your trades (creator, 2026-11-18): newest first, the last few unless expanded; each links to its system. */
 	function renderYourTrades(game) {
@@ -3459,6 +3632,36 @@
 		button.hidden = more === 0 && !expanded;
 		button.textContent = expanded ? 'Show fewer' : `Show all (${more} more)`;
 	}
+
+	// The system whose trades are all shown, by game and system; any other shows the newest few.
+	let systemTradesExpandedFor = null;
+
+	/** The trades made at [system] by anyone (creator, 2026-12-20): newest first, the last few unless expanded. */
+	function renderSystemTrades(game, system) {
+		const expanded = systemTradesExpandedFor === `${game.id}/${system.id}`;
+		const { shown, more } = shownTrades(systemTrades(game.log, system.id, game.players), expanded);
+		drawOnce('system-trades', JSON.stringify([system.id, shown]), () => shown.map(trade => element('li', {},
+			element('span', { class: 'muted' }, trade.turn), ' ',
+			element('strong', {}, trade.corporation), ' ',
+			element('span', { class: `tone tone--${trade.tone}` }, trade.verb), ' ',
+			element('span', { class: `good good--${trade.goods.toLowerCase()}` }, trade.goods), ' ',
+			trade.text)));
+		showText('system-trades-none', shown.length ? '' : NO_SYSTEM_TRADES_TEXT);
+		$('system-trades-none').hidden = shown.length > 0;
+		const button = $('system-trades-more');
+		button.hidden = more === 0 && !expanded;
+		button.textContent = expanded ? 'Show fewer' : `Show all (${more} more)`;
+	}
+
+	$('system-trades-more').addEventListener('click', () => {
+		const systemId = parseRoute(location.hash).systemId;
+		const key = `${currentGameId}/${systemId}`;
+		systemTradesExpandedFor = systemTradesExpandedFor === key ? null : key;
+		const system = lastGame?.board.find(candidate => candidate.id === systemId);
+		if (system) {
+			renderSystemTrades(lastGame, system); // the system page redraws only when the game changes
+		}
+	});
 
 	// ── Assets (creator, 2026-11-18) ──
 
@@ -3529,7 +3732,9 @@
 	/** E09-S06-2: Sell, with a confirm step naming what happens to the cargo, refits in port (R65) and repair at a shipyard (R79); only while investing. */
 	function shipActions(game, ship, index) {
 		const shipyard = shipyardOf(game);
-		if (!canBuy(game) || !shipyard) {
+		// D39: a fined player sells in Control too; then only the sale shows, refits wait for Investment.
+		const saleOnly = !canBuy(game) && canSell(game);
+		if (!saleOnly && (!canBuy(game) || !shipyard)) {
 			return [];
 		}
 		const own = game.you.ships.find(entry => entry.name === ship.name);
@@ -3545,12 +3750,19 @@
 				pendingSale = ship.name;
 				render(lastGame, false);
 			}));
+		if (saleOnly) {
+			return [element('div', { class: 'fleet-ship__actions' }, element('h4', { class: 'field-label' }, 'Sell'), sale)];
+		}
 		const { add, remove, crew } = refitOptions(shipyard, own);
 		const refit = [];
 		// R79, R133: one action repairs every damaged module anywhere, and the hull only where it can be (a shipyard); a ship with military parts, only at Tau Ceti's shipyard.
 		if (own.canRepair) {
 			refit.push(element('div', { class: 'fleet-ship__row' },
-				shipButton('quiet-button', `${own.hullRepairNote ? 'Repair modules' : 'Repair all damage'} (${own.repairCost} HT)`, () => repairShip(game, own))));
+				shipButton('quiet-button', `${own.hullRepairNote ? 'Repair modules' : 'Repair all damage'} (${own.repairCost} HT)`, async () => {
+					if (await askFirst({ title: `Do you want to repair ${own.name}?`, text: `It costs ${own.repairCost} HT.`, yes: 'Yes, repair' })) {
+						repairShip(game, own);
+					}
+				})));
 		}
 		if (own.hullRepairNote) {
 			refit.push(element('p', { class: 'muted' }, own.hullRepairNote));
@@ -3562,7 +3774,13 @@
 				// Creator, 2026-11-26: choose how many of each, see the projected cost, fit them all with one click.
 				const counts = fitChoices[own.name] ?? (fitChoices[own.name] = {});
 				const projected = element('span', { class: 'muted' });
-				const fit = shipButton('btn', 'Fit modules', () => fitModules(game, own, fitPlan(own, add, counts, game.you.money)));
+				const fit = shipButton('btn', 'Fit modules', async () => {
+					const plan = fitPlan(own, add, counts, game.you.money);
+					const count = plan.modules.length;
+					if (await askFirst({ title: `Do you want to fit ${count === 1 ? 'this module' : `these ${count} modules`} to ${own.name}?`, text: `It costs ${plan.cost} HT.`, yes: 'Yes, fit' })) {
+						fitModules(game, own, plan);
+					}
+				});
 				const update = () => {
 					const plan = fitPlan(own, add, counts, game.you.money);
 					projected.textContent = plan.problem && plan.modules.length ? `${plan.text} \u2014 ${plan.problem}` : plan.text;
@@ -3587,7 +3805,11 @@
 				refit.push(element('p', { class: 'muted' }, 'No room for another module.'));
 			}
 			refit.push(...remove.map(option => element('div', { class: 'fleet-ship__row' },
-				shipButton('quiet-button', `Remove one ${option.name} (+${option.refund} HT)`, () => refitShip(game, own, 'DELETE', option.id, option)))));
+				shipButton('quiet-button', `Remove one ${option.name} (+${option.refund} HT)`, async () => {
+					if (await askFirst({ title: `Do you want to remove one ${option.name} from ${own.name}?`, text: `You get ${option.refund} HT back.`, yes: 'Yes, remove' })) {
+						refitShip(game, own, 'DELETE', option.id, option);
+					}
+				}))));
 			// R122, R123: modules to and from the warehouse here, and military ones between ships in a lawless Port.
 			refit.push(...moduleMoveActions(own).map(action => element('div', { class: 'fleet-ship__row' },
 				shipButton('quiet-button', action.label, () => moveModule(game, own, action)))));
@@ -3598,7 +3820,12 @@
 					...crew.map(option => element('option', { value: option.id }, `Class ${option.id} (${crewBonusText(option)}) \u2014 ${option.cost} HT`)));
 				refit.push(element('div', { class: 'fleet-ship__row' },
 					element('label', { class: 'field-label', for: id }, 'Replace the crew'), select,
-					shipButton('quiet-button', 'Replace', () => replaceCrew(game, own, crew.find(option => option.id === select.value)))));
+					shipButton('quiet-button', 'Replace', async () => {
+						const option = crew.find(entry => entry.id === select.value);
+						if (option && await askFirst({ title: `Do you want to replace ${own.name}'s crew?`, text: `A class ${option.id} crew for ${option.cost} HT. The old crew isn't paid back.`, yes: 'Yes, replace' })) {
+							replaceCrew(game, own, option);
+						}
+					})));
 			}
 		}
 		const message = fleetShipMessage?.ship === own.name
@@ -3738,7 +3965,10 @@
 			}
 			if (row.learn) {
 				const button = element('button', { class: 'quiet-button', type: 'button', ...(row.learn.enabled ? {} : { disabled: '' }) }, row.learn.label);
-				button.addEventListener('click', () => gameAction(`news/${row.slot}/learn`, null, 'news-message', `You've learned tip-off #${row.slot}.`));
+				// Creator, 2026-12-22: not asked first, it costs too little to matter.
+				button.addEventListener('click', () => {
+					gameAction(`news/${row.slot}/learn`, null, 'news-message', `You've learned tip-off #${row.slot}.`);
+				});
 				parts.push(element('div', { class: 'agent-move' }, button, ...(row.learn.reason ? [element('span', { class: 'muted' }, row.learn.reason)] : [])));
 			}
 			return element('li', {}, ...parts);
@@ -3753,10 +3983,21 @@
 		drawOnce('news-announcements', JSON.stringify(lines), () => lines.length === 0
 			? [element('li', { class: 'muted' }, 'Nothing announced this turn.')]
 			: lines.map(line => element('li', {}, line)));
-		$('news-done-button').hidden = !isNews(game) || (game.turn.doneNews ?? []).includes(viewerId);
 	}
 
-	$('news-done-button').addEventListener('click', () => gameAction('news/done', null, 'news-message', 'Done: Jumps start once everyone is.'));
+	// Creator, 2026-12-19: like the loan's (R92), warn once a turn before being done with tip-offs still learnable.
+	let newsWarnedKey = null;
+	$('news-done-button').addEventListener('click', () => {
+		const turnKey = `${currentGameId}/${lastGame.turn.number}`;
+		const warning = unlearnedTipOffsWarning(lastGame);
+		if (warning && newsWarnedKey !== turnKey) {
+			newsWarnedKey = turnKey;
+			setDoneMessage(`${warning} Press again to be done anyway.`, true);
+			return;
+		}
+		setDoneMessage('', false);
+		gameAction('news/done', null, 'done-message');
+	});
 
 	/** The Guide (playtest, 2026-11-20): drawn once the rules have loaded; they never change, so once is enough. */
 	function renderGuide() {
@@ -3808,7 +4049,7 @@
 		if (corporationsMessageKey !== null && corporationsMessageKey !== `${game.id}/${game.turn.number}`) {
 			setCorporationsMessage('', false, null);
 		}
-		const key = JSON.stringify([game.id, cards, raise, purchase, game.you?.agents]); // the viewer's own agents are named on their card
+		const key = JSON.stringify([game.id, cards, raise, purchase, game.you?.agents, raisePending]); // the viewer's own agents are named on their card
 		if (key === shownCorporationsKey) {
 			return;
 		}
@@ -3822,9 +4063,36 @@
 		const action = (attributes, label, disabled, reason) => element('div', { class: 'corporation__action' },
 			element('button', { class: 'quiet-button', type: 'button', ...attributes, ...(disabled ? { disabled: '' } : {}) }, label),
 			...(reason ? [element('span', { class: 'muted' }, reason)] : []));
+		// Creator, 2026-12-20: a plus picks the point to raise (shown dashed), Confirm asks, then it's bought (R83).
+		if (raisePending && !raise?.buttons.some(entry => entry.kind === raisePending && !entry.disabled)) {
+			raisePending = null;
+		}
+		const pending = raise?.buttons.find(entry => entry.kind === raisePending) ?? null;
+		const connectionRows = (card) => element('div', { class: 'conn-bars' }, ...connectionBars(card.connectionLevels).map(bar => {
+			const plus = card.you ? raise?.buttons.find(entry => entry.kind === bar.kind) : null;
+			const isPending = card.you && pending?.kind === bar.kind;
+			return element('div', { class: 'conn-bar' },
+				element('span', {}, bar.name),
+				element('span', { class: 'conn-bar__segments', role: 'img', 'aria-label': `${bar.name} ${bar.level} of ${CONNECTION_MAX}${isPending ? `, raising to ${bar.level + 1}` : ''}` },
+					...Array.from({ length: CONNECTION_MAX }, (_, index) => element('span', {
+						class: `conn-bar__segment${index < bar.level ? ' is-filled' : ''}${isPending && index === bar.level ? ' is-pending' : ''}`,
+					}))),
+				element('span', { class: 'conn-bar__level' }, String(bar.level)),
+				plus ? element('button', {
+					class: 'quiet-button conn-bar__plus', type: 'button', 'data-card-action': 'raise-pick', 'data-kind': bar.kind,
+					'aria-label': plus.label, 'aria-pressed': String(isPending), title: plus.disabled ? plus.reason : plus.label,
+					...(plus.disabled ? { disabled: '' } : {}),
+				}, '+') : element('span'),
+				...(plus?.disabled && plus.reason && plus.cost !== null ? [element('span', { class: 'muted conn-bar__note' }, plus.reason)] : []));
+		}));
 		const raiseActions = !raise ? [] : raise.raised
 			? [element('p', { class: 'muted' }, raise.raised)]
-			: raise.buttons.map(entry => action({ 'data-card-action': 'raise', 'data-kind': entry.kind }, entry.label, entry.disabled, entry.reason));
+			: pending
+				? [element('div', { class: 'conn-raise' },
+					element('span', {}, `${pending.name} ${pending.level} → ${pending.level + 1} — ${pending.cost} HT`),
+					element('button', { class: 'btn', type: 'button', 'data-card-action': 'raise' }, 'Confirm'),
+					element('button', { class: 'quiet-button', type: 'button', 'data-card-action': 'raise-cancel' }, 'Cancel'))]
+				: [element('p', { class: 'muted' }, 'Press + to raise one connection by a point this Investment.')];
 		const reputationActions = !purchase ? [] : [action({ 'data-card-action': 'reputation' }, buyReputationLabel(purchase.cost), !purchase.canBuy, purchase.reason)];
 		const good = goods => element('span', { class: `good good--${goods.toLowerCase()}` }, goods);
 		$('corporations-cards').replaceChildren(...cards.map(card => element('section', { class: 'panel corporation', 'aria-labelledby': `corporation-${card.id}` },
@@ -3833,7 +4101,7 @@
 			...(card.eliminated ? [element('p', { class: 'message message--error', role: 'status' }, card.eliminated)] : []),
 			section(card, 'reputation', 'Reputation', [card.reputation, element('span', { class: 'muted' },
 				reputationNote(game.players.find(player => player.id === card.id) ?? {}, bonusFrom(rules)))], card.you ? reputationActions : []),
-			section(card, 'connections', 'Connections', [card.connections, card.connectionPoints].filter(Boolean), card.you ? raiseActions : []),
+			section(card, 'connections', 'Connections', [connectionRows(card), card.connectionPoints].filter(Boolean), card.you ? raiseActions : []),
 			section(card, 'ships', 'Ships', card.ships),
 			section(card, 'marketPositions', 'Market positions', card.marketPositions.map(position =>
 				[`${position.tier} \u2014 `, good(position.goods), ` at ${position.systemName}`])),
@@ -3844,6 +4112,7 @@
 	}
 
 	function renderFleet(game) {
+		renderUndo(game, 'fleet');
 		const turnKey = `${game.id}/${game.turn?.number}/${game.turn?.phase}`;
 		if (fleetMessageKey !== null && !turnKey.startsWith(`${fleetMessageKey}/`)) {
 			setFleetMessage('', false, null);
@@ -4062,6 +4331,7 @@
 			shownTrade = form;
 			$('trade-heading').textContent = form.heading;
 			$('trade-type-field').hidden = !form.wholesale;
+			$('trade-price-note').textContent = form.priceNote ?? '';
 			document.querySelector(`input[name="wholesale-type"][value="${form.type}"]`).checked = true;
 			$('trade-amount-label').textContent = form.amountLabel;
 			$('trade-help').textContent = form.help;
@@ -4722,7 +4992,11 @@
 		setControlsDisabled(form, false);
 		form.fields.hidden = goods.length === 0; // the notes say why
 		if (form.warning) {
-			form.warning.hidden = goods.length === 0 || hasShipAt(game, systemId, viewerId);
+			const warning = goods.length === 0 ? null : presenceWarning(game, systemId, viewerId);
+			if (warning && form.warning.textContent !== warning) {
+				form.warning.textContent = warning;
+			}
+			form.warning.hidden = warning === null;
 		}
 	}
 
@@ -5728,7 +6002,7 @@
 			updateOverflowNotes();
 			$('fight-button').textContent = { INTERCEPT: INTERCEPT_BUTTON, ORDERS: ORDERS_BUTTON, HITS: HITS_BUTTON, LANDING: BATTLE_LANDING_BUTTON }[step] ?? '';
 		}
-		const otherDialog = ['landing-dialog', 'hangar-dialog', 'backing-dialog', 'battle-report-dialog', 'notice-dialog', 'invest-dialog', 'done-confirm-dialog', 'warehouse-sell-dialog'].some(id => $(id).open);
+		const otherDialog = ['landing-dialog', 'hangar-dialog', 'backing-dialog', 'battle-report-dialog', 'notice-dialog', 'invest-dialog', 'done-confirm-dialog', 'confirm-dialog', 'warehouse-sell-dialog'].some(id => $(id).open);
 		if (involved && !dialog.open && !otherDialog && fightStepKey !== fightHiddenKey) {
 			dialog.showModal();
 			$('fight-title').focus();
@@ -6095,17 +6369,20 @@
 	/** Toasts for the public lines that arrived since the last render and have no card; they fade on their own. */
 	function showNewToasts(game) {
 		const length = game.log.length;
+		const ledger = game.you?.ledger ?? [];
 		if (toastedFrom?.id !== game.id) {
-			toastedFrom = { id: game.id, index: length }; // opening a game doesn't toast its history
+			toastedFrom = { id: game.id, index: length, ledger }; // opening a game doesn't toast its history
 			return;
 		}
-		if (length <= toastedFrom.index) {
+		const received = moneyReceivedTexts(toastedFrom.ledger, ledger); // D44: private, so never in the log
+		toastedFrom.ledger = ledger;
+		if (length <= toastedFrom.index && !received.length) {
 			return;
 		}
 		const { shown, more } = toasts(game.log, toastedFrom.index, viewerId);
 		toastedFrom.index = length;
 		const region = $('toasts');
-		[...shown, ...(more ? [`+${more} more in the Game log`] : [])].forEach((text, index, all) => {
+		[...received, ...shown, ...(more ? [`+${more} more in the Game log`] : [])].forEach((text, index, all) => {
 			const toast = element('div', { class: index === all.length - 1 && more ? 'toast toast--more' : 'toast' }, text);
 			region.append(toast);
 			setTimeout(() => toast.classList.add('toast--fading'), TOAST_MS);
@@ -6487,11 +6764,14 @@
 		const investState = infrastructureState(game, viewerId);
 		$('done-button').hidden = !bidding || isDone(game, viewerId);
 		$('done-investing-button').hidden = investState !== 'invest';
+		const newsState = newsDoneState(game, viewerId);
+		$('news-done-button').hidden = newsState !== 'pending';
 		const opportunityTurn = isMyOpportunityTurn(game, viewerId) && !collecting;
 		$('done-opportunity-button').hidden = !opportunityTurn;
 		const text = bidding && isDone(game, viewerId) ? DONE_TEXT
 			: collecting ? COLLECT_ELSEWHERE_TEXT
 			: investState === 'done' ? infrastructureStatusText(game, viewerId)
+			: newsState === 'done' ? NEWS_DONE_TEXT
 			: isOpportunity(game) && !opportunityTurn ? opportunityStatusText(game, viewerId) : '';
 		if ($('done-text').textContent !== text) {
 			$('done-text').textContent = text; // only on a change, so the live region isn't re-announced every poll
@@ -6501,7 +6781,7 @@
 		if ($('collect-link').textContent !== OPPORTUNITY_LINK_TEXT) {
 			$('collect-link').textContent = OPPORTUNITY_LINK_TEXT;
 		}
-		$('done-bar').hidden = !bidding && !collecting && investState !== 'invest' && investState !== 'done' && !isOpportunity(game) && !$('done-message').textContent;
+		$('done-bar').hidden = !bidding && !collecting && investState !== 'invest' && investState !== 'done' && !newsState && !isOpportunity(game) && !$('done-message').textContent;
 	}
 
 	async function signalDone() {
@@ -6555,6 +6835,8 @@
 			$('invest-note').textContent = note;
 		}
 		renderOpportunity(game); // the loan, on this screen; the rest is drawn for the Opportunity tab
+		renderSales(game);
+		renderUndo(game, 'infrastructure');
 		clearStaleInvestMessage(game);
 		const pointer = canBuy(game);
 		$('ship-pointer').hidden = !pointer;
@@ -6603,6 +6885,12 @@
 		if ($('opportunity-screen-status').textContent !== text) {
 			$('opportunity-screen-status').textContent = text;
 		}
+		const order = opportunityOrder(game);
+		$('opportunity-order-panel').hidden = order.length === 0;
+		drawOnce('opportunity-order', JSON.stringify(order), () => order.map(slot => element('li', {},
+			element('strong', {}, slot.corporation), ' ',
+			slot.state === 'now' ? element('span', { class: 'badge badge--live' }, 'on turn now') : element('span', { class: 'muted' }, `— ${slot.state}`))));
+		renderUndo(game, 'opportunity');
 		updateCollectForm(game);
 		renderOpportunity(game);
 	}
@@ -6649,19 +6937,70 @@
 		}
 	}
 
+	/**
+	 * Creator, 2026-12-20: asks "Do you want to…?" in the shared dialog before a click that spends or gives away something
+	 * for good. Resolves true only on [yes]; Not now (focused first), Escape or leaving the game resolve false. Focus goes
+	 * back to the button that asked.
+	 */
+	function askFirst({ title, text, yes }) {
+		const opener = document.activeElement;
+		$('confirm-title').textContent = title;
+		$('confirm-text').textContent = text;
+		$('confirm-yes').textContent = yes;
+		$('confirm-dialog').returnValue = '';
+		$('confirm-dialog').showModal();
+		$('confirm-no').focus(); // Enter on a stray press keeps things as they are
+		return new Promise(resolve => {
+			$('confirm-dialog').addEventListener('close', () => {
+				resolve($('confirm-dialog').returnValue === 'yes');
+				if (opener?.isConnected) {
+					opener.focus();
+				}
+			}, { once: true });
+		});
+	}
+
+	/** D41: the viewer's actions they may still undo, on [screen] (opportunity, infrastructure or fleet), each with its Undo button. */
+	function renderUndo(game, screen) {
+		const rows = undoRows(game);
+		$(`undo-${screen}-panel`).hidden = rows.length === 0;
+		showText(`undo-${screen}-note`, undoNote(game));
+		const messageId = `undo-${screen}-message`;
+		const turnKey = `${game.id}/${game.turn?.number}/${game.turn?.phase}`;
+		if ($(messageId).dataset.turn !== turnKey) {
+			$(messageId).dataset.turn = turnKey;
+			setActionMessage(messageId, '', false);
+		}
+		drawOnce(`undo-${screen}-list`, JSON.stringify([game.id, rows]), () => rows.map(row => {
+			const button = element('button', {
+				class: 'quiet-button', type: 'button', 'aria-label': `Undo: ${row.label}`, ...(row.blocked ? { disabled: '' } : {}),
+			}, 'Undo');
+			button.addEventListener('click', async () => {
+				button.disabled = true; // one press, one undo
+				if (await gameAction(`undo/${row.id}`, null, messageId, `Undone: ${row.label}.`)) {
+					$(messageId).focus(); // the button is gone
+				} else {
+					button.disabled = false;
+				}
+			});
+			return element('li', {}, row.label, row.detail ? element('span', { class: 'muted' }, ` \u2014 ${row.detail}`) : '', ' ', button,
+				row.blocked ? element('span', { class: 'muted' }, ` ${row.blocked}`) : '');
+		}));
+	}
+
 	function setActionMessage(id, text, error) {
 		$(id).textContent = text;
 		$(id).className = error ? 'message message--error' : 'message message--success';
 	}
 
 	/** POSTs [body] to the game's [path] and redraws; a refusal is said in [messageId]. */
-	async function gameAction(path, body, messageId, success = '') {
+	async function gameAction(path, body, messageId, success = '', method = 'POST') {
 		const gameId = currentGameId;
 		let response;
 		try {
 			response = await api(`/api/games/${encodeURIComponent(gameId)}/${path}`, body === null
-				? { method: 'POST' }
-				: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+				? { method }
+				: { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 		} catch {
 			setActionMessage(messageId, UNREACHABLE, true);
 			return null;
@@ -6749,10 +7088,13 @@
 
 	$('challenge-target').addEventListener('change', () => renderChallenge(lastGame));
 	$('challenge-kind').addEventListener('change', () => renderChallenge(lastGame));
-	$('challenge-form').addEventListener('submit', (event) => {
+	$('challenge-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const target = challengeTargets(lastGame, viewerId).find(entry => entry.value === $('challenge-target').value);
 		if (!target || !isMyOpportunityTurn(lastGame, viewerId)) {
+			return;
+		}
+		if (!await askFirst({ title: 'Do you want to challenge this market position?', text: `${target.label}. The dice are rolled at once, and it can't be undone.`, yes: 'Yes, challenge' })) {
 			return;
 		}
 		gameAction('challenge', {
@@ -6795,10 +7137,13 @@
 	}
 
 	$('sabotage-target').addEventListener('change', () => renderSabotage(lastGame));
-	$('sabotage-form').addEventListener('submit', (event) => {
+	$('sabotage-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const target = sabotageTargets(lastGame, viewerId).find(entry => entry.value === $('sabotage-target').value);
 		if (!target || !isMyOpportunityTurn(lastGame, viewerId)) {
+			return;
+		}
+		if (!await askFirst({ title: 'Do you want to sabotage this target?', text: `${target.label}. It costs ${sabotageCost(lastGame, target)} HT, paid whatever happens, and it can't be undone.`, yes: 'Yes, sabotage' })) {
 			return;
 		}
 		gameAction('sabotage', {
@@ -6870,7 +7215,11 @@
 				const accept = element('button', { class: 'btn', type: 'button' }, 'Buy');
 				// Playtest 2026-11-20: declining is a pass, and every pass is the red button.
 				const decline = element('button', { class: 'btn btn--danger', type: 'button' }, 'Decline');
-				accept.addEventListener('click', () => answerAgentOffer(offer, true));
+				accept.addEventListener('click', async () => {
+					if (await askFirst({ title: 'Do you want to buy this agent?', text: agentOfferText(game, offer, viewerId), yes: 'Yes, buy' })) {
+						answerAgentOffer(offer, true);
+					}
+				});
 				decline.addEventListener('click', () => answerAgentOffer(offer, false));
 				line.append(' ', accept, ' ', decline);
 			}
@@ -6904,6 +7253,9 @@
 		}
 		// Playtest 2026-11-21: the agent joins at a first valid place, and the place dialog then asks where he starts. Any
 		// system's Port is one (creator, 2026-11-29), so there always is one.
+		if (!await askFirst({ title: 'Do you want to recruit an agent?', text: `You pay ${amount.amount} HT, spent whether anyone joins or not.`, yes: 'Yes, recruit' })) {
+			return;
+		}
 		const start = agentStarts(lastGame)[0];
 		const before = (lastGame.you?.agents ?? []).length;
 		const game = await gameAction('agents/recruit', { amount: amount.amount, ...start.body }, 'agents-message', joined => {
@@ -7003,6 +7355,9 @@
 	function renderLoan(game, investing) {
 		const loan = game.you?.loan;
 		const me = game.players.find(player => player.id === viewerId);
+		const due = loanDueText(game);
+		showText('loan-due', due ?? '');
+		$('loan-due').hidden = !due;
 		showText('loan-closed', investing ? '' : OPENS_IN_INVESTMENT);
 		const open = loan?.loan;
 		showText('loan-summary', open ? openLoanText(loan) : investing && loan ? `You can borrow up to ${loan.cap} HT: 100 a ship, 20 a warehouse block, plus your cash.` : '');
@@ -7017,7 +7372,7 @@
 			showText('loan-preview', preview.error ?? `Interest: ${preview.text}.`);
 		}
 		const factories = (game.you?.factorySales ?? []);
-		$('factory-sale-form').hidden = !investing || factories.length === 0;
+		$('factory-sale-form').hidden = !canSell(game) || factories.length === 0;
 		fillSelect('factory-sale-factory', factories.map(factory => ({
 			value: `${factory.system}|${factory.goods}`,
 			label: `${factory.goods} at ${game.board.find(system => system.id === factory.system)?.name ?? factory.system} (${factory.units} u, ${factory.pricePerUnit} HT each)`,
@@ -7027,19 +7382,106 @@
 		showText('factory-sale-price', chosen && Number.isInteger(units) && units > 0 ? `= ${units * chosen.pricePerUnit} HT` : '');
 	}
 
+	/**
+	 * D39: the fine panel while Control waits for the viewer, and selling a whole warehouse, factory or ship to another player,
+	 * with the offers they made (withdraw) and were made (buy, asked first, or decline).
+	 */
+	function renderSales(game) {
+		const fine = fineText(game);
+		$('fine-panel').hidden = !fine;
+		showText('fine-text', fine ?? '');
+		const selling = canSell(game);
+		const rows = assetOfferRows(game, viewerId);
+		$('asset-sale-panel').hidden = !selling && rows.length === 0;
+		$('asset-sale-form').hidden = !selling;
+		fillSelect('asset-sale-asset', assetChoices(game).map(({ value, label }) => ({ value, label })));
+		fillSelect('asset-sale-buyer', buyerChoices(game, viewerId));
+		drawOnce('asset-offers', JSON.stringify(rows), () => rows.map(row => element('li', {},
+			row.text, ' ',
+			...(row.mine
+				? [element('button', { class: 'quiet-button', type: 'button', 'data-asset-offer': row.id, 'data-answer': 'withdraw' }, 'Withdraw')]
+				: [
+					element('button', { class: 'btn', type: 'button', 'data-asset-offer': row.id, 'data-answer': 'accept' }, 'Buy'), ' ',
+					element('button', { class: 'quiet-button', type: 'button', 'data-asset-offer': row.id, 'data-answer': 'decline' }, 'Decline'),
+				]))));
+	}
+
+	// The asset offers to the viewer already popped up, by game and offer id, so each asks once; "Not now" leaves it in the list.
+	const shownAssetOffers = new Set();
+
+	/** D39: an offer to the viewer asks once whether to buy, when no other dialog is open; it stays on Infrastructure either way. */
+	async function updateAssetOfferPopup(game) {
+		const offer = (game.you?.assetOffers ?? []).find(candidate => candidate.buyerId === viewerId && !shownAssetOffers.has(`${game.id}/${candidate.id}`));
+		if (!offer || document.querySelector('dialog[open]')) {
+			return;
+		}
+		shownAssetOffers.add(`${game.id}/${offer.id}`);
+		const gameId = game.id;
+		if (await askFirst(buyAssetQuestion(game, offer)) && gameId === currentGameId) {
+			gameAction(`asset-offers/${offer.id}/accept`, null, 'asset-sale-message', 'Bought: it\'s yours.');
+		}
+	}
+
+	$('asset-sale-form').addEventListener('submit', (event) => {
+		event.preventDefault();
+		const chosen = assetChoices(lastGame).find(choice => choice.value === $('asset-sale-asset').value);
+		if (!chosen) {
+			setActionMessage('asset-sale-message', 'Choose what to sell.', true);
+			return;
+		}
+		const price = Number($('asset-sale-price').value);
+		gameAction('asset-offers', { ...chosen.body, buyerId: $('asset-sale-buyer').value, price }, 'asset-sale-message', 'Offered: they can buy it now.');
+	});
+	$('asset-offers').addEventListener('click', async (event) => {
+		const button = event.target.closest('button[data-asset-offer]');
+		if (!button) {
+			return;
+		}
+		const id = Number(button.dataset.assetOffer);
+		const answer = button.dataset.answer;
+		if (answer === 'withdraw') {
+			gameAction(`asset-offers/${id}`, null, 'asset-sale-message', 'Offer withdrawn.', 'DELETE');
+			return;
+		}
+		const offer = (lastGame?.you?.assetOffers ?? []).find(candidate => candidate.id === id);
+		if (answer === 'accept' && !(offer && await askFirst(buyAssetQuestion(lastGame, offer)))) {
+			return;
+		}
+		gameAction(`asset-offers/${id}/${answer}`, null, 'asset-sale-message', answer === 'accept' ? 'Bought: it\'s yours.' : 'Declined.');
+	});
+	$('fine-pay').addEventListener('click', async () => {
+		if (await askFirst(payFineQuestion(lastGame))) {
+			gameAction('control/fine', null, 'fine-message', 'Fine paid.');
+		}
+	});
+
 	$('loan-amount').addEventListener('input', () => renderLoan(lastGame, isInvesting(lastGame)));
 	$('factory-sale-units').addEventListener('input', () => renderLoan(lastGame, isInvesting(lastGame)));
 	$('factory-sale-factory').addEventListener('change', () => renderLoan(lastGame, isInvesting(lastGame)));
-	$('loan-form').addEventListener('submit', (event) => {
+	$('loan-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const term = Number(document.querySelector('input[name="loan-term"]:checked')?.value);
-		gameAction('loan', { amount: Number($('loan-amount').value), term }, 'loan-message', 'Borrowed: the money is in your cash.');
+		const amount = Number($('loan-amount').value);
+		if (!await askFirst({ title: 'Do you want to take this loan?', text: `${amount} HT over ${term} turns, with interest each turn. An open loan is subtracted from your final money. You can undo it until Investment closes.`, yes: 'Yes, borrow' })) {
+			return;
+		}
+		gameAction('loan', { amount, term }, 'loan-message', 'Borrowed: the money is in your cash.');
 	});
 	$('loan-interest-button').addEventListener('click', () => gameAction('loan/interest', null, 'loan-message', 'Interest paid.'));
-	$('loan-repay-button').addEventListener('click', () => gameAction('loan/repay', null, 'loan-message', 'Loan repaid.'));
-	$('factory-sale-form').addEventListener('submit', (event) => {
+	$('loan-repay-button').addEventListener('click', async () => {
+		const repayment = lastGame?.you?.loan?.loan?.repayment;
+		if (await askFirst({ title: 'Do you want to repay your loan now?', text: repayment == null ? 'It can\'t be undone.' : `It costs ${repayment} HT.`, yes: 'Yes, repay' })) {
+			gameAction('loan/repay', null, 'loan-message', 'Loan repaid.');
+		}
+	});
+	$('factory-sale-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const [system, goods] = $('factory-sale-factory').value.split('|');
+		const units = Number($('factory-sale-units').value);
+		const price = $('factory-sale-price').textContent.replace(/^= /, '');
+		if (!await askFirst({ title: 'Do you want to sell factory units?', text: `${units} u of your ${goods} factory${price ? ` for ${price}` : ''}. It can't be undone.`, yes: 'Yes, sell' })) {
+			return;
+		}
 		gameAction('factories/sell', { system, goods, units: Number($('factory-sale-units').value) }, 'factory-sale-message', 'Sold.');
 	});
 	$('warehouse-sell-blocks').addEventListener('change', updateWarehouseSale);
@@ -7086,8 +7528,11 @@
 		$('in-action-sales').hidden = sales.length === 0;
 		drawOnce('in-action-sales', JSON.stringify([sales, myTurn]), () => sales.map(sale => {
 			const button = element('button', { class: 'btn', type: 'button', ...(myTurn ? {} : { disabled: '' }) }, sale.label);
-			button.addEventListener('click', () => gameAction(sale.kind === 'FURS' ? 'opportunity/furs' : 'opportunity/black-market',
-				{ system: sale.system, goods: sale.goods }, 'in-action-message', 'Sold.'));
+			button.addEventListener('click', async () => {
+				if (await askFirst({ title: 'Do you want to sell?', text: `${sale.label}. ${sale.kind === 'FURS' ? UNDO_UNTIL_DONE : "The dice are rolled at once, and it can't be undone."}`, yes: 'Yes, sell' })) {
+					gameAction(sale.kind === 'FURS' ? 'opportunity/furs' : 'opportunity/black-market', { system: sale.system, goods: sale.goods }, 'in-action-message', 'Sold.');
+				}
+			});
 			return element('div', { class: 'in-action-sale' }, button, ...(myTurn ? [] : [element('span', { class: 'muted' }, 'On your Opportunity turn.')]));
 		}));
 	}
@@ -7108,8 +7553,12 @@
 				...form.destinations.map(d => element('option', { value: d.id }, `${d.name} (${d.left} ${d.left === 1 ? 'group' : 'groups'} left)`)));
 			const groups = element('input', { class: 'control price-input', inputmode: 'numeric', value: '1', 'aria-label': `Groups (1–${form.seats})` });
 			const take = element('button', { class: 'btn', type: 'button', ...(myTurn && form.destinations.length ? {} : { disabled: '' }) }, 'Take passengers');
-			take.addEventListener('click', () => gameAction('opportunity/passengers',
-				{ ship: form.ship, system: destination.value, groups: Number(groups.value) }, 'passengers-message', 'Passengers aboard.'));
+			take.addEventListener('click', async () => {
+				const to = form.destinations.find(d => d.id === destination.value)?.name ?? destination.value;
+				if (await askFirst({ title: `Do you want to take passengers aboard ${form.ship}?`, text: `${groups.value} ${groups.value === '1' ? 'group' : 'groups'} to ${to}. ${UNDO_UNTIL_DONE}`, yes: 'Yes, take them' })) {
+					gameAction('opportunity/passengers', { ship: form.ship, system: destination.value, groups: Number(groups.value) }, 'passengers-message', 'Passengers aboard.');
+				}
+			});
 			return element('div', { class: 'offer-form opportunity-form' },
 				element('p', {}, element('strong', {}, `${form.ship}: passengers from ${form.systemName}`)),
 				element('p', { class: 'muted' }, `${form.seats} free ${form.seats === 1 ? 'seat' : 'seats'}, one per group. 5 HT a group now, and you need reputation 15. 10 HT a group for any group not delivered when the next Opportunity opens (as far as your cash goes): the ship must be in the destination's Port with its Passenger modules repaired. Booked seats can't be given up.`),
@@ -7204,15 +7653,20 @@
 			};
 			[ship, units, hull, crew, ...boxes.map(b => b.querySelector('input')), room].forEach(control => control.addEventListener('input', refreshCost));
 			[ship, hull, crew, room].forEach(control => control.addEventListener('change', refreshCost));
-			take.addEventListener('click', () => gameAction(`opportunity/tip-offs/${form.slot}/take`, {
-				ship: ship.value || null,
-				units: Number(units.value),
-				name: name.value,
-				hull: hull.value || null,
-				modules: boxes.map(b => b.querySelector('input')).filter(input => input.checked).map(input => input.value),
-				crewClass: crew.value,
-				remove: removeBoxes().filter(input => input.checked).map(input => input.value),
-			}, 'opportunities-message', 'Taken.'));
+			take.addEventListener('click', async () => {
+				if (!await askFirst({ title: `Do you want to take tip-off #${form.slot}?`, text: `${cost.textContent ? `${cost.textContent}. ` : ''}${form.kind === 'EXPEDITION' ? "The dice are rolled at once, and it can't be undone." : UNDO_UNTIL_DONE}`, yes: 'Yes, take it' })) {
+					return;
+				}
+				gameAction(`opportunity/tip-offs/${form.slot}/take`, {
+					ship: ship.value || null,
+					units: Number(units.value),
+					name: name.value,
+					hull: hull.value || null,
+					modules: boxes.map(b => b.querySelector('input')).filter(input => input.checked).map(input => input.value),
+					crewClass: crew.value,
+					remove: removeBoxes().filter(input => input.checked).map(input => input.value),
+				}, 'opportunities-message', 'Taken.');
+			});
 			// Playtest 2026-11-21: what a player needs to decide (units, cost, cargo, the sale), before the fields.
 			const facts = [
 				...(form.facts.length ? [element('ul', { class: 'corporation__list' }, ...form.facts.map(fact => element('li', {}, fact)))] : []),
@@ -7232,8 +7686,12 @@
 			const system = element('select', { class: 'control', 'aria-label': `Where ${expedition.ship} returns` },
 				...game.board.map(s => element('option', { value: s.id }, s.name)));
 			const button = element('button', { class: 'btn', type: 'button', ...(myTurn ? {} : { disabled: '' }) }, 'Bring back');
-			button.addEventListener('click', () => gameAction('opportunity/expeditions/return', { ship: expedition.ship, system: system.value },
-				'opportunities-message', `${expedition.ship} is back.`));
+			button.addEventListener('click', async () => {
+				const to = game.board.find(s => s.id === system.value)?.name ?? system.value;
+				if (await askFirst({ title: `Do you want to bring ${expedition.ship} back to ${to}?`, text: "The ship stays there until it jumps, and it can't be undone.", yes: 'Yes, bring back' })) {
+					gameAction('opportunity/expeditions/return', { ship: expedition.ship, system: system.value }, 'opportunities-message', `${expedition.ship} is back.`);
+				}
+			});
 			return element('li', {}, `The ${expedition.ship} expedition is back: choose its Port. `, element('div', { class: 'agent-move' }, system, button));
 		}));
 	}
@@ -7265,7 +7723,7 @@
 	 */
 	function sellFactoryButton(game, row) {
 		const value = `${row.system}|${row.goods}`;
-		if (!(game.you?.factorySales ?? []).some(factory => `${factory.system}|${factory.goods}` === value) || !isInvesting(game)) {
+		if (!(game.you?.factorySales ?? []).some(factory => `${factory.system}|${factory.goods}` === value) || !canSell(game)) {
 			return null;
 		}
 		const button = element('button', { class: 'quiet-button', type: 'button' }, 'Sell');
@@ -7441,6 +7899,12 @@
 			? ['warehouse-blocks', { system: target.system, blocks: checked.blocks }, `Added ${blocksText(checked.blocks)} at ${systemName}.`]
 			: ['factory-units', { system: target.system, goods: target.goods, units: checked.units },
 				`Added ${unitsText(checked.units)} of ${target.goods} production at ${systemName}.`];
+		const cost = blocks ? checked.blocks * game.you.invest.blockCost : checked.units * text.factory.unitCost;
+		const question = sizeablePurchaseQuestion(cost, game.you.money,
+			blocks ? `${blocksText(checked.blocks)} at ${systemName}` : `${unitsText(checked.units)} of ${target.goods} production at ${systemName}`);
+		if (question && !(await askFirst(question) && gameId === currentGameId && $('invest-dialog').open)) {
+			return;
+		}
 		submittingInvest = true;
 		$('invest-button').disabled = true;
 		let response;
@@ -7636,6 +8100,9 @@
 		const yardName = shipyard.shipyards.find(entry => entry.system === yard)?.systemName ?? yard;
 		const turnKey = `${gameId}/${game.turn.number}`;
 		const body = { name: named.name, shipyard: yard, hull: $('ship-hull').value, modules: moduleList(shipyard, counts), crewClass: shipCrewClass() };
+		if (!await askFirst({ title: `Do you want to buy ${named.name}?`, text: `It costs ${cost.total} HT, built at ${yardName}. You can undo it until Investment closes.`, yes: 'Yes, buy' })) {
+			return;
+		}
 		submittingShip = true;
 		$('ship-button').disabled = true;
 		setShipMessage('', false, null);
@@ -7863,6 +8330,8 @@
 
 	let corporationsMessageKey = null;
 	let buyingOnCard = false;
+	// The connection whose plus was pressed, waiting for Confirm (creator, 2026-12-20); null when none.
+	let raisePending = null;
 
 	function setCorporationsMessage(text, error, key) {
 		$('corporations-message').textContent = text;
@@ -7870,16 +8339,36 @@
 		corporationsMessageKey = text ? key : null;
 	}
 
-	/** One click is the purchase, as the old Raise and Buy reputation buttons were; the answer redraws the card. */
+	/**
+	 * Creator, 2026-12-20: a plus picks the connection to raise and Confirm asks "Do you want to increase connections?";
+	 * Buy reputation asks too. Only a yes buys; the answer redraws the card.
+	 */
 	$('corporations-cards').addEventListener('click', async (event) => {
 		const button = event.target.closest('[data-card-action]');
 		const game = lastGame;
 		if (!button || !game || buyingOnCard) {
 			return;
 		}
+		if (button.dataset.cardAction === 'raise-pick' || button.dataset.cardAction === 'raise-cancel') {
+			const picked = button.dataset.cardAction === 'raise-pick' && raisePending !== button.dataset.kind ? button.dataset.kind : null;
+			raisePending = picked;
+			renderCorporations(game);
+			document.querySelector(picked ? '[data-card-action="raise"]' : `[data-card-action="raise-pick"][data-kind="${button.dataset.kind ?? ''}"]`)?.focus();
+			return;
+		}
 		const raise = button.dataset.cardAction === 'raise';
-		const kind = button.dataset.kind;
-		if (raise ? !raiseButtons(game)?.buttons.some(entry => entry.kind === kind && !entry.disabled) : !reputationPurchase(game)?.canBuy) {
+		const kind = raise ? raisePending : null;
+		const chosen = raise ? raiseButtons(game)?.buttons.find(entry => entry.kind === kind && !entry.disabled) : null;
+		const purchase = raise ? null : reputationPurchase(game);
+		if (raise ? !chosen : !purchase?.canBuy) {
+			return;
+		}
+		const yes = await askFirst(raise ? raiseQuestion(chosen) : {
+			title: 'Do you want to buy reputation?',
+			text: `${purchase.cost} HT for 1d6 more reputation; a 6 adds nothing. You can buy once per Investment, and it can't be undone.`,
+			yes: 'Yes, buy',
+		});
+		if (!yes || currentGameId !== game.id) {
 			return;
 		}
 		const gameId = currentGameId;
@@ -7904,6 +8393,7 @@
 			const bought = await response.json();
 			const me = (bought.players ?? []).find(player => player.id === bought.you?.id);
 			const name = CONNECTION_KINDS.find(entry => entry.kind === kind)?.id ?? kind;
+			raisePending = null;
 			setCorporationsMessage(raise ? `Your ${name} connections are now ${me?.connections?.[name]}.` : `Your reputation is now ${me?.reputation} / 40.`, false, turnKey);
 			render(bought);
 			$('corporations-message').focus(); // the card's button was redrawn
@@ -8170,7 +8660,8 @@
 
 	// ── Playtest 2026-11-30: the map on the Market and Jumps screens, for a player who decides by looking at it ──
 
-	const MAP_VIEWS = ['jumps', 'market'];
+	// Creator, 2026-12-20: on every game screen but the Command Deck, which has the map itself.
+	const MAP_VIEWS = ['jumps', 'market', 'trading', 'opportunity', 'infrastructure', 'news', 'fleet', 'assets', 'corporations', 'system', 'log', 'guide'];
 	// The system of the Jumps table row the pointer or focus is on, lit on the map while it's there.
 	let mapHover = null;
 
@@ -8179,19 +8670,22 @@
 		if (view === 'jumps') {
 			return { ship: selectedJumpShip(game, shipCards(game, viewerId)), marked: jumpsChoice.destination, hover: mapHover };
 		}
-		const choice = marketChoiceFor(game);
-		const place = marketPreview ?? choice.place;
-		return { ship: place?.startsWith('ship:') ? place.slice('ship:'.length) : null, marked: choice.system, hover: null };
+		if (view === 'market') {
+			const choice = marketChoiceFor(game);
+			const place = marketPreview ?? choice.place;
+			return { ship: place?.startsWith('ship:') ? place.slice('ship:'.length) : null, marked: choice.system, hover: null };
+		}
+		// Elsewhere: the system whose details are open, or the one whose good Trading is resolving.
+		const marked = view === 'system' ? parseRoute(location.hash).systemId : view === 'trading' ? tradingResolution(game)?.good?.system ?? null : null;
+		return { ship: null, marked, hover: null };
 	}
 
-	/** The mini-map in the side column of Market and Jumps, and the big map while it's open; hidden on every other screen. */
+	/** The floating mini-map on every game screen but the Deck (2026-12-20), and the big map while it's open. */
 	function updateMap(game, view) {
 		const shown = game.status === 'RUNNING' && MAP_VIEWS.includes(view);
 		$('minimap').hidden = !shown;
-		if (shown && $('minimap').parentElement.id !== `${view}-map-host`) {
-			$(`${view}-map-host`).append($('minimap')); // one mini-map, at the side of whichever screen shows it
-		}
 		if (!shown) {
+			collapseMiniMap();
 			if ($('map-dialog').open) {
 				$('map-dialog').close();
 			}
@@ -8199,9 +8693,12 @@
 		}
 		const focus = mapFocus(game, view);
 		const nodes = miniMapNodes(game, viewerId, focus);
+		const routes = shipRoutes(game, viewerId, focus.ship);
 		const origin = nodes.find(node => node.state === 'origin');
 		const target = nodes.find(node => node.id === (focus.hover ?? focus.marked));
-		drawOnce('minimap-map', JSON.stringify([nodes, origin?.id, target?.id]), () => [miniMapSvg(nodes, origin, target)]);
+		drawOnce('minimap-map', JSON.stringify([nodes, routes, origin?.id, target?.id]), () => [miniMapSvg(nodes, routes, focus, origin, target)]);
+		// Without a ship's chances the mini-map draws no arrows, so the big map's "Arrows: base chances" would describe nothing.
+		showText('minimap-focus', routes.length ? mapFocusText(game, viewerId, focus) : 'Pick one of your ships to see its jump chances. Click for the full map.');
 		showText('minimap-systems', `${nodes.map(node => node.label).join('. ')}.`);
 		$('minimap').setAttribute('aria-label', 'Open the map (M)');
 		if ($('map-dialog').open) {
@@ -8215,8 +8712,11 @@
 		}
 	}
 
-	/** The ring small: each system's initials, a dot where the viewer has ships, the focus outlined, its route drawn. */
-	function miniMapSvg(nodes, origin, target) {
+	/**
+	 * The ring small: each system a dot, a smaller dot where the viewer has ships, the focus outlined, its route drawn.
+	 * Expanded, CSS shows the initials and the focused ship's own jump chances, a coloured route with its % to each destination.
+	 */
+	function miniMapSvg(nodes, routes, focus, origin, target) {
 		const map = svgElement('svg', { viewBox: '20 10 720 650', 'aria-hidden': 'true' });
 		for (const [from, to] of mapEdges(nodes.map(node => node.id))) {
 			const [x1, y1] = NODE_POSITIONS[from];
@@ -8226,17 +8726,63 @@
 		if (origin && target && origin !== target) {
 			map.append(svgElement('line', { x1: origin.x, y1: origin.y, x2: target.x, y2: target.y, class: 'minimap__route' }));
 		}
+		if (routes.length) {
+			const lines = svgElement('g', { class: 'map-routes' });
+			for (const route of routes) {
+				const chosen = route.to === focus.marked || route.to === focus.hover;
+				lines.append(svgElement('line', { x1: route.x1, y1: route.y1, x2: route.x2, y2: route.y2, class: `map-route${chosen ? ' is-chosen' : ''}`, 'data-level': route.level }));
+			}
+			for (const route of routes) {
+				lines.append(svgElement('rect', { x: route.x - 52, y: route.y - 26, width: 104, height: 52, rx: 26, class: 'map-route__pill', 'data-level': route.level }));
+				lines.append(svgElement('text', { x: route.x, y: route.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'map-route__chance', 'data-level': route.level }, `${route.chance}%`));
+			}
+			map.append(lines);
+		}
 		for (const node of nodes) {
 			const group = svgElement('g', node.state ? { class: `is-${node.state}` } : {});
 			group.append(svgElement('circle', { cx: node.x, cy: node.y, r: NODE_RADIUS }));
-			group.append(svgElement('text', { x: node.x, y: node.y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, node.code));
+			group.append(svgElement('text', { x: node.x, y: node.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'minimap__code' }, node.code));
 			if (node.yours) {
-				group.append(svgElement('circle', { cx: node.x + 50, cy: node.y - 50, r: 18, class: 'minimap__ships' }));
+				group.append(svgElement('circle', { cx: node.x + 50, cy: node.y - 50, r: 20, class: 'minimap__ships' }));
 			}
 			map.append(group);
 		}
 		return map;
 	}
+
+	// The mini-map grows only once the pointer rests on it, so one crossing the corner doesn't open it (D35's worry), and
+	// stays a moment after the pointer slips off. Keyboard focus opens it at once. Touch has no hover: a tap opens the big map.
+	const MINIMAP_OPEN_DELAY = 250;
+	const MINIMAP_CLOSE_DELAY = 300;
+	const canHover = matchMedia('(hover: hover)');
+	let miniMapTimer = null;
+
+	function setMiniMapExpanded(expanded, delay) {
+		clearTimeout(miniMapTimer);
+		miniMapTimer = setTimeout(() => $('minimap').classList.toggle('is-expanded', expanded), delay);
+	}
+
+	function collapseMiniMap() {
+		clearTimeout(miniMapTimer);
+		$('minimap').classList.remove('is-expanded');
+	}
+
+	$('minimap').addEventListener('pointerenter', event => {
+		if (event.pointerType === 'mouse' && canHover.matches) {
+			setMiniMapExpanded(true, MINIMAP_OPEN_DELAY);
+		}
+	});
+	$('minimap').addEventListener('pointerleave', () => {
+		if ($('minimap') !== document.activeElement || !$('minimap').matches(':focus-visible')) {
+			setMiniMapExpanded(false, MINIMAP_CLOSE_DELAY);
+		}
+	});
+	$('minimap').addEventListener('focus', () => {
+		if ($('minimap').matches(':focus-visible')) {
+			setMiniMapExpanded(true, 0);
+		}
+	});
+	$('minimap').addEventListener('blur', () => setMiniMapExpanded(false, 0));
 
 	function drawBigMap(game, focus) {
 		showText('map-dialog-focus', mapFocusText(game, viewerId, focus));
@@ -8248,6 +8794,7 @@
 		if (!lastGame || !MAP_VIEWS.includes(view) || $('map-dialog').open) {
 			return;
 		}
+		collapseMiniMap();
 		drawBigMap(lastGame, mapFocus(lastGame, view));
 		$('map-dialog').showModal();
 	}
@@ -8273,6 +8820,7 @@
 	/** S02-7/8: locations with ships, the market, and who holds which market position; E06-S02: what is built here. */
 	function renderSystem(game, system) {
 		$('system-title').textContent = system.name;
+		renderSystemTrades(game, system);
 		$('system-back').href = deckLink(game.id);
 		$('system-locations').replaceChildren(...locations(game, system, viewerId).map(place => element('div', { class: 'place' },
 			element('h3', {}, place.name),

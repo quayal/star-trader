@@ -15,6 +15,7 @@ import dev.adriangrzebyk.trader.game.InvalidLandingException
 import dev.adriangrzebyk.trader.game.InvalidOfferException
 import dev.adriangrzebyk.trader.game.InvalidPlaceException
 import dev.adriangrzebyk.trader.game.InvalidTradeException
+import dev.adriangrzebyk.trader.game.InvalidTransferException
 import dev.adriangrzebyk.trader.game.NotAGameMemberException
 import dev.adriangrzebyk.trader.game.NotTheCreatorException
 import dev.adriangrzebyk.trader.game.NotYourTurnException
@@ -62,7 +63,8 @@ class GameExceptionAdvice {
 		InvalidLandingException::class,
 		InvalidOfferException::class,
 		InvalidPlaceException::class,
-		InvalidTradeException::class
+		InvalidTradeException::class,
+		InvalidTransferException::class
 	)
 	fun badRequest(ex: RuntimeException): ResponseEntity<String> = answer(HttpStatus.BAD_REQUEST, ex)
 

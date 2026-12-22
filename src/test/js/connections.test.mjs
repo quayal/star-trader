@@ -10,6 +10,8 @@ import {
 	pointsToPlace,
 	RAISED_TEXT,
 	raiseButtons,
+	connectionBars,
+	raiseQuestion,
 	validatePlacement,
 	canRaise,
 } from '../../main/resources/static/js/connections.js';
@@ -114,9 +116,9 @@ describe('raise buttons on the Corporations card (creator, 2026-11-19)', () => {
 		assert.deepEqual(raiseButtons(investing(invest, 45)), {
 			raised: '',
 			buttons: [
-				{ kind: 'POLITICAL', label: 'Raise Political to 4 \u2014 40 HT', disabled: false, reason: '' },
-				{ kind: 'BUSINESS', label: 'Raise Business to 5 \u2014 50 HT', disabled: true, reason: 'You have 45 HT.' },
-				{ kind: 'CRIMINAL', label: 'Raise Criminal', disabled: true, reason: 'Criminal is at 10, the most there is.' },
+				{ kind: 'POLITICAL', name: 'Political', level: 3, cost: 40, label: 'Raise Political to 4 \u2014 40 HT', disabled: false, reason: '' },
+				{ kind: 'BUSINESS', name: 'Business', level: 4, cost: 50, label: 'Raise Business to 5 \u2014 50 HT', disabled: true, reason: 'You have 45 HT.' },
+				{ kind: 'CRIMINAL', name: 'Criminal', level: 10, cost: null, label: 'Raise Criminal', disabled: true, reason: 'Criminal is at 10, the most there is.' },
 			],
 		});
 	});
@@ -124,5 +126,25 @@ describe('raise buttons on the Corporations card (creator, 2026-11-19)', () => {
 	it('says a connection was raised this Investment, and shows nothing outside it', () => {
 		assert.deepEqual(raiseButtons(investing({ ...invest, raisedConnection: true })), { raised: RAISED_TEXT, buttons: [] });
 		assert.equal(raiseButtons(bidding(0)), null);
+	});
+});
+
+// Creator, 2026-12-20: the connections as 10-segment bars, and the question before a raise.
+describe('connection bars and the raise question', () => {
+	it('gives each kind its level, in the usual order, 0 when missing', () => {
+		assert.deepEqual(connectionBars({ political: 3, criminal: 10 }), [
+			{ kind: 'POLITICAL', name: 'Political', level: 3 },
+			{ kind: 'BUSINESS', name: 'Business', level: 0 },
+			{ kind: 'CRIMINAL', name: 'Criminal', level: 10 },
+		]);
+	});
+
+	it('asks with the level, the new level and the cost', () => {
+		const [political] = raiseButtons(investing(invest)).buttons;
+		assert.deepEqual(raiseQuestion(political), {
+			title: 'Do you want to increase connections?',
+			text: "Political 3 \u2192 4 for 40 HT. You can raise one connection once per Investment, and it can't be undone.",
+			yes: 'Yes, increase',
+		});
 	});
 });

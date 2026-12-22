@@ -12,6 +12,9 @@ export const PRICE_ERROR = 'Price must be a whole number from 1 to 20.';
 export const ALL_OFFERED = 'You have an offer on every good there this turn.';
 export const NO_SHIP_WARNING = 'You have no ship here. If a buy wins, the goods are lost; a sell has nothing to draw from. '
 	+ 'A ship can still jump here before Trading.';
+/** Playtest 2026-11-29: a full warehouse is presence (R49), but a won buy has nowhere to go. */
+export const FULL_WAREHOUSE_WARNING = 'Your warehouse here is full: a won buy is lost unless a ship with free space jumps here '
+	+ 'before Trading.';
 /** S03-7 (proposed wording): what a player sees when their offer reached the server after Bidding closed. */
 export const CLOSED_TEXT = "Bidding has closed — this offer wasn't placed.";
 /** The server's A04 message (BACKWARD_COMPATIBILITY.md §6). */
@@ -67,10 +70,20 @@ export function offerChoices(game, systemId, playerId) {
 	return { goods, notes };
 }
 
-/** R23: whether the player with [playerId] has a ship at [systemId]; without one the form warns but still allows. */
-export function hasShipAt(game, systemId, playerId) {
+/**
+ * The offer form's warning at [systemId] for the player with [playerId], or null: none with a ship of theirs there (R23)
+ * or their warehouse with free space (R49, playtest 2026-11-29); a full warehouse gets its own. The form still allows.
+ */
+export function presenceWarning(game, systemId, playerId) {
 	const me = game.players.find(p => p.id === playerId);
-	return (me?.ships ?? []).some(ship => ship.system === systemId);
+	if ((me?.ships ?? []).some(ship => ship.system === systemId)) {
+		return null;
+	}
+	const warehouse = (game.you?.warehouses ?? []).find(w => w.system === systemId);
+	if (!warehouse) {
+		return NO_SHIP_WARNING;
+	}
+	return warehouse.cargoUsed < warehouse.cargoSpaces ? null : FULL_WAREHOUSE_WARNING;
 }
 
 /** "Buy POLY at 8 HT" — one of the player's own offers, without its system. */

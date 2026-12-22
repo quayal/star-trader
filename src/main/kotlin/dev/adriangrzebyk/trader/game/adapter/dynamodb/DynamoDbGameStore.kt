@@ -53,6 +53,17 @@ class DynamoDbGameStore(private val client: DynamoDbClient, private val tableNam
 			.consistentRead(true)
 	}.items().map { GameItem(it) }.map { item -> item.toGame(readLog(item.id, item.logTurns()).values.flatten()) }
 
+	/**
+	 * R142: a scan of the whole table for game items (the only ones with a creator), each with its log. Like [lobbies], fine
+	 * for a handful of games; a membership index comes once there are many.
+	 */
+	override fun games(): List<Game> = client.scanPaginator {
+		it.tableName(tableName)
+			.filterExpression("attribute_exists(#creator)")
+			.expressionAttributeNames(mapOf("#creator" to GameItem.CREATOR_EMAIL))
+			.consistentRead(true)
+	}.items().map { GameItem(it) }.map { item -> item.toGame(readLog(item.id, item.logTurns()).values.flatten()) }
+
 	override fun update(id: String, mutate: (Game) -> Game): Game {
 		repeat(MAX_ATTEMPTS) {
 			val stored = read(id) ?: throw GameNotFoundException()

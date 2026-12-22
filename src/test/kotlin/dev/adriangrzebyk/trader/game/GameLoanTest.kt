@@ -66,17 +66,56 @@ class GameLoanTest {
 		assertThat(fixture.playerOf(closed, ADA).money).isEqualTo(300 - 4 * 4)
 	}
 
-	@Test
-	fun shouldSeizeAssetsWhenCashFallsShortAndGiveTheBorrowerACard() {
-		// R94, R136: Ada's cash can't cover the loan, so a ship is seized, and the line is a red card for her alone
+	/** Ada in turn 5's Investment, her 4-turn loan of 100 HT falling due, with only 10 HT in cash. */
+	private fun loanDueAndShort(): Game {
 		val turn5 = (2..5).fold(investing.takeLoan(ADA, 100, LoanTerm.FOUR)) { game, _ -> nextInvestment(game).payInterest(ADA) }
-		val broke = fixture.with(turn5, ADA) { it.copy(money = 10) }
+		return fixture.with(turn5, ADA) { it.copy(money = 10) }
+	}
 
-		val closed = broke.advancePhase(FakeDice())
+	@Test
+	fun shouldRefuseDoneWhileALoanFallsDueThatCashDoesNotCover() {
+		// D39: Ada chooses what to sell; nothing is seized for her
+		val short = loanDueAndShort()
 
-		val line = closed.log.single { it.text.startsWith("Orion Freight's loan fell due: ") }
+		assertThatThrownBy { short.signalDoneInvesting(ADA, FakeDice()) }
+			.hasMessage("Your loan of 100 HT falls due this Investment and you have 10 HT. ${Player.SELL_FIRST}")
+		assertThat(short.viewFor(ADA)!!.loanOwed).isEqualTo(100)
+		assertThat(short.viewFor(GRACE)!!.loanOwed).isNull()
+	}
+
+	@Test
+	fun shouldRefuseSpendingBelowALoanFallingDue() {
+		val due = fixture.with(loanDueAndShort(), ADA) { it.copy(money = 110) }
+
+		assertThatThrownBy { due.buyWarehouseBlocks(ADA, TAU_CETI, 1) }
+			.hasMessage("Your loan of 100 HT falls due this Investment: you can't spend below it. You'd have 90 HT.")
+	}
+
+	@Test
+	fun shouldLetTheBorrowerSellAShipThenBeDone() {
+		val short = loanDueAndShort()
+		val ship = fixture.playerOf(short, ADA).ships.first().name
+
+		val sold = short.sellShip(ADA, ship).sellShip(ADA, fixture.playerOf(short, ADA).ships.last().name)
+		val money = fixture.playerOf(sold, ADA).money
+		val closed = listOf(ADA, GRACE, KIM).fold(sold) { game, email -> game.signalDoneInvesting(email, FakeDice()) }
+
+		val after = fixture.playerOf(closed, ADA)
+		assertThat(after.loan).isNull()
+		assertThat(after.money).isEqualTo(maxOf(0, money - 100))
+	}
+
+	@Test
+	fun shouldWriteOffWhatABorrowerWithNothingLeftCannotPayAndGiveThemACard() {
+		// R94, R136, D39: with nothing to sell, done is allowed and the rest is written off; the line is a red card for her alone
+		val nothingLeft = fixture.with(loanDueAndShort(), ADA) { it.copy(ships = emptyList()) }
+
+		val closed = nothingLeft.advancePhase(FakeDice())
+
+		val line = closed.log.single { it.text.startsWith("Orion Freight's loan fell due") }
+		assertThat(line.text).isEqualTo("Orion Freight's loan fell due and couldn't be paid in full; the rest is written off.")
 		assertThat(line.notice).isEqualTo(Notice.setback(NoticeKind.LOAN_SEIZED, null, listOf(ADA)))
-		assertThat(NoticeKind.LOAN_SEIZED.ledgerReason).isEqualTo(Player.LOAN_COLLECTED_REASON)
+		assertThat(fixture.playerOf(closed, ADA).money).isZero()
 	}
 
 	@Test

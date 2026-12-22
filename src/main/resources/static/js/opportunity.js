@@ -34,6 +34,21 @@ export function isMyOpportunityTurn(game, playerId) {
 }
 
 /**
+ * The Opportunity order (creator, 2026-12-20, as the Jumps order): each player in turn order (R102 follows R26) with
+ * 'done', 'now' or 'to come'; empty outside Opportunity.
+ */
+export function opportunityOrder(game) {
+	if (!isOpportunity(game)) {
+		return [];
+	}
+	const done = game.turn.doneOpportunity ?? [];
+	return (game.turn.turnOrder ?? []).filter(id => id !== null).map(id => ({
+		corporation: corporation(game, id),
+		state: id === game.turn.opportunist ? 'now' : done.includes(id) ? 'done' : 'to come',
+	}));
+}
+
+/**
  * The Opportunity status line for [playerId] (R102): their turn, whose turn it is and that theirs comes later
  * ("Your turn comes after Vega Lines"), that they're done, or whose owed choice the phase still waits for.
  */

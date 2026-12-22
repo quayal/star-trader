@@ -4,6 +4,7 @@
  * `turn.doneInvesting` is the public list of players' ids who signalled done (D09); nothing private is needed.
  */
 
+import { canSell } from './sale.js';
 import { rebalanceSplit } from './trading.js';
 
 export const DONE_INVESTING_BUTTON = "I'm done investing";
@@ -267,7 +268,7 @@ const MODULE_SPACES = 5;
  */
 export function warehouseSale(game, systemId) {
 	const warehouse = (game.you?.warehouses ?? []).find(candidate => candidate.system === systemId);
-	if (!isInvesting(game) || !warehouse) {
+	if (!canSell(game) || !warehouse) {
 		return null;
 	}
 	const goods = Object.entries(warehouse.cargo ?? {}).filter(([name, units]) => units > 0 && (name === 'POLY' || name === 'ISO'))
@@ -497,6 +498,24 @@ export function validateUnits(text, factory, money, cap = null) {
 		return { error: `${unitsText(units)} ${units === 1 ? 'costs' : 'cost'} ${cost} HT; you have ${money} HT.` };
 	}
 	return { units };
+}
+
+/** The share of the viewer's cash from which a purchase is sizeable, so a slip of the slider is asked about (D42). */
+const SIZEABLE_SHARE = 0.5;
+
+/**
+ * The question (`askFirst`'s argument) before spending [cost] of [money] HT on [what], when it's sizeable: half the cash or
+ * more. Null for a smaller one, which the dialog's own button settles.
+ */
+export function sizeablePurchaseQuestion(cost, money, what) {
+	if (cost < money * SIZEABLE_SHARE) {
+		return null;
+	}
+	return {
+		title: `Do you want to spend ${cost} HT?`,
+		text: `${what}. You'd have ${money - cost} HT left. You can undo it until Investment closes.`,
+		yes: 'Yes, buy',
+	};
 }
 
 // ── The invest dialog (creator, 2026-11-19): opened from a warehouse or factory row ──
