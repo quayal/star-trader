@@ -11,7 +11,9 @@ import dev.adriangrzebyk.trader.game.control.ControlAudit
 import dev.adriangrzebyk.trader.game.loan.Loan
 import dev.adriangrzebyk.trader.game.news.TipOffView
 import dev.adriangrzebyk.trader.game.sabotage.Sabotage
+import dev.adriangrzebyk.trader.game.sale.AssetOffer
 import dev.adriangrzebyk.trader.game.smuggling.LandingOdds
+import dev.adriangrzebyk.trader.game.undo.UndoableAction
 
 /**
  * What one member of a game, [player], may see beyond its public state, already decided by [Game.viewFor] (R17, R29, A05,
@@ -22,12 +24,13 @@ import dev.adriangrzebyk.trader.game.smuggling.LandingOdds
  * it or hits to place (R74–R77); [battleReport] the salvos that concern them (R78). [prices] are the game's. [loan] is their
  * loan, or in Investment what they could borrow (R90); [sabotagesOrdered] are this Opportunity's sabotages they ordered,
  * with the rolls, and [sabotagesSuffered] those on their assets, never saying who ordered them (R101), and [sabotagedWarehouse] the warehouse their sabotage hit while they choose its missing units
- * (R99); [agentOffers] the agent offers they made or were made (R106); [limpyAsk] the good Limpy may let them dictate
+ * (R99); [agentOffers] the agent offers they made or were made (R106), [assetOffers] the other offers (D39); [limpyAsk] the good Limpy may let them dictate
  * (R108); [agentPool] how many agents are left to recruit (R103). [tipOffs] are the tip-offs in play, as they may see them
  * (R109–R111), and [landingOdds] each of their ships' chances on its system's Planet this turn (R118). [jumpChances] are
  * each ship's chances to jump to each other system with everything the roll adds (R68, Novak, this turn's news), and
- * [destinations] what waits for each ship at every system this turn (R139). [backingAsk] is
- * the reputation control they are asked to back (R129), or null.
+ * [destinations] what waits for each ship at every system this turn (R139). [loanOwed] is the cash a loan falling due this
+ * Investment needs, and [fineOwed] the fine Control waits for them to pay (D39). [backingAsk] is
+ * the reputation control they are asked to back (R129), or null. [undoable] are their own actions they may still undo (D41).
  */
 data class PlayerView(
 	val player: Player,
@@ -56,8 +59,15 @@ data class PlayerView(
 	val moduleMoves: Map<String, ModuleMoves> = emptyMap(),
 	val destinations: Map<String, List<ShipDestination>> = emptyMap(),
 	val turnNumber: Int = 0,
-	val backingAsk: ControlAudit? = null
+	val backingAsk: ControlAudit? = null,
+	val assetOffers: List<AssetOffer> = emptyList(),
+	val loanOwed: Int? = null,
+	val fineOwed: Int? = null,
+	val undoable: List<UndoableView> = emptyList()
 )
+
+/** An [action] the viewer may still undo (D41), with why it can't be undone right now, [refusal], or null when it can. */
+data class UndoableView(val action: UndoableAction, val refusal: String?)
 
 /** What the viewer has done this Opportunity (R97, R103): each once per Opportunity. Null outside Opportunity. */
 data class OpportunityView(val sabotaged: Boolean, val recruited: Boolean, val challenged: Boolean, val collected: Boolean)

@@ -24,6 +24,7 @@ import {
 	destinationLabel,
 	isCollecting,
 	validateCollect,
+	sizeablePurchaseQuestion,
 	INVESTMENT_CLOSED_BY_YOU,
 	doneInvestingAcceptedText,
 	doneInvestingRefusedText,
@@ -639,5 +640,21 @@ describe('investing from the tables (creator, 2026-11-19)', () => {
 		assert.equal(investMaxText('blocks', 3), 'You can add up to 3 blocks.');
 		assert.equal(investMaxText('units', 1), 'You can add up to 1 unit.');
 		assert.equal(investMaxText('blocks', 0), "You can't pay for a block.");
+	});
+});
+
+describe('asking before a sizeable purchase (D42)', () => {
+	it('asks from half the cash up, saying what is left', () => {
+		assert.deepEqual(sizeablePurchaseQuestion(200, 300, '5 units of ISO at Tau Ceti'), {
+			title: 'Do you want to spend 200 HT?',
+			text: "5 units of ISO at Tau Ceti. You'd have 100 HT left. You can undo it until Investment closes.",
+			yes: 'Yes, buy',
+		});
+		assert.notEqual(sizeablePurchaseQuestion(150, 300, 'x'), null);
+	});
+
+	it("doesn't ask about a small one", () => {
+		assert.equal(sizeablePurchaseQuestion(149, 300, 'x'), null);
+		assert.equal(sizeablePurchaseQuestion(20, 300, 'x'), null);
 	});
 });

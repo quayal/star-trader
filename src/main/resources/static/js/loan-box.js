@@ -35,3 +35,32 @@ export function loanBox(loan, state, turn) {
 	}
 	return { lines, note: `Repaying early costs ${loan.repayment} HT. An open loan is subtracted from your final money.` };
 }
+
+/**
+ * The top bar's warning (D43), or '': from the turn before the loan is collected until it is, while the viewer's cash doesn't
+ * cover it with the interest still to come. A loan due after the game's last turn is never collected (R95), so it gets none.
+ */
+export function loanShortWarning(game) {
+	const state = game.you?.loan;
+	const loan = state?.loan;
+	const turn = game.turn?.number;
+	if (game.status !== 'RUNNING' || !loan || turn === undefined) {
+		return '';
+	}
+	const due = dueTurn(loan, turn);
+	if (turn < due - 1 || due > game.turns) {
+		return '';
+	}
+	// Once Investment has closed, this turn's interest is settled: paid, or already added to the amount (R92).
+	const settled = state.interestPaid || game.turn.phase === 'CONTROL';
+	const payments = Math.max(0, loan.turnsLeft - (settled ? 1 : 0));
+	const interest = payments * loan.interest;
+	const needed = loan.amount + interest;
+	const money = game.you.money;
+	if (money >= needed) {
+		return '';
+	}
+	const when = turn < due ? `next turn (turn ${due})` : 'this turn';
+	const what = interest > 0 ? `${needed} HT with interest` : `${needed} HT`;
+	return `Your loan is due ${when}, as Investment closes: ${what}. You have ${money} HT, ${needed - money} HT short.`;
+}

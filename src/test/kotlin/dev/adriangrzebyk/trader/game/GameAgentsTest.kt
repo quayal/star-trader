@@ -151,7 +151,7 @@ class GameAgentsTest {
 		val investing = OpportunityPassed(offered).byEveryone()
 
 		assertThat(investing.turn!!.agentOffers).isEmpty()
-		assertThatThrownBy { investing.answerAgentOffer(ADA, 1, true) }.hasMessage("Opportunity isn't open.")
+		assertThatThrownBy { investing.answerAgentOffer(ADA, 1, true) }.hasMessage("This offer is no longer open.")
 	}
 
 	@Test

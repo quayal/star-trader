@@ -7,6 +7,7 @@ import {
 	awaitingTrade,
 	awaitingWholesaler,
 	wholesaleForm,
+	wholesalePrice,
 	defaultSplit,
 	lossWarning,
 	lostUnits,
@@ -690,6 +691,41 @@ describe('the price change and the wholesale step (E05-S05)', () => {
 		assert.equal(wholesaleForm(seen({ buy: 0, sell: 3 }), ME, 'BUY').cannot, "You can't afford any units at 10 HT.");
 		assert.equal(wholesaleForm(seen({ buy: 2, sell: 0 }), ME, 'SELL').cannot, "You have no ISO in your ships in port at Mu Herculis, so you can't sell any.");
 		assert.equal(wholesaleForm(seen({ buy: 0, sell: 0 }), ME, null).type, 'BUY');
+	});
+});
+
+// Creator, 2026-12-20: the wholesale form starts on the way the price favours, judged against the good's price at the
+// other systems, and says so.
+describe('the wholesale price compared with the other systems', () => {
+	const board = (prices) => Object.entries(prices).map(([id, price]) => ({ id, market: price === null ? [] : [{ goods: 'ISO', price }] }));
+	const seen = (wholesaleMax, prices) => ({
+		...mine(game({ resolution: priceChanged() })),
+		board: board(prices),
+		you: { ...mine(game()).you, wholesaleMax },
+	});
+
+	it("is high above the others' average, low below it, even at it; the good's own system and untraded ones are left out", () => {
+		const high = wholesalePrice(seen({ buy: 5, sell: 4 }, { MU_HERCULIS: 3, TAU_CETI: 6, BETA_HYDRI: 9, SIGMA_DRACONIS: null }));
+		assert.deepEqual({ level: high.level, low: high.low, high: high.high }, { level: 'high', low: 6, high: 9 });
+		assert.equal(high.note, 'ISO is 6–9 HT at the other systems: 10 HT is a good price to sell.');
+		assert.equal(wholesalePrice(seen({ buy: 5, sell: 4 }, { TAU_CETI: 12, BETA_HYDRI: 14 })).note, 'ISO is 12–14 HT at the other systems: 10 HT is a good price to buy.');
+		assert.equal(wholesalePrice(seen({ buy: 5, sell: 4 }, { TAU_CETI: 8, BETA_HYDRI: 12 })).note, 'ISO is 8–12 HT at the other systems.');
+		assert.equal(wholesalePrice(seen({ buy: 5, sell: 4 }, { TAU_CETI: 10 })).note, 'ISO is 10 HT at the other systems.');
+		assert.equal(wholesalePrice(seen({ buy: 5, sell: 4 }, { MU_HERCULIS: 10 })), null);
+		assert.equal(wholesalePrice(mine(game({ resolution: priceChanged() }))), null);
+	});
+
+	it('starts the form on Sell at a high price with goods to sell, on Buy at a low one, else as before', () => {
+		const highPrice = { TAU_CETI: 6, BETA_HYDRI: 8 };
+		const lowPrice = { TAU_CETI: 12, BETA_HYDRI: 14 };
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, highPrice), ME, null).type, 'SELL');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 0 }, highPrice), ME, null).type, 'BUY');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, lowPrice), ME, null).type, 'BUY');
+		assert.equal(wholesaleForm(seen({ buy: 0, sell: 4 }, lowPrice), ME, null).type, 'SELL');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, { TAU_CETI: 10 }), ME, null).type, 'BUY');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, highPrice), ME, 'BUY').type, 'BUY');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, highPrice), ME, null).priceNote, 'ISO is 6–8 HT at the other systems: 10 HT is a good price to sell.');
+		assert.equal(wholesaleForm(seen({ buy: 5, sell: 4 }, {}), ME, null).priceNote, '');
 	});
 });
 

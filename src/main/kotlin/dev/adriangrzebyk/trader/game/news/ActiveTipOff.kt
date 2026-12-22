@@ -28,6 +28,9 @@ data class ActiveTipOff(val slot: Int, val tipOff: TipOff, val drawnIn: Int, val
 	/** This tip-off with its opportunity taken by [email] (R111). */
 	fun takenBy(email: String): ActiveTipOff = copy(takenBy = email)
 
+	/** This tip-off with its opportunity free to take again: its taker undid taking it (D41). */
+	fun untaken(): ActiveTipOff = copy(takenBy = null)
+
 	/** Whether [email] may see that its opportunity was taken (R111): everyone for a legal one, those who learned it otherwise. */
 	fun showsTakenTo(email: String): Boolean = isTaken() && (tipOff.opportunity?.legal == true || isLearnedBy(email))
 

@@ -101,6 +101,9 @@ A heading that takes focus when a screen opens (`tabindex="-1"`) shows no focus 
 - **A page toggles `hidden` on something whose class sets `display`** (`.btn`, a `form`, a flex/grid container) → add `[hidden] { display: none; }` for it, or the element stays visible (lessons 2026-10-30, 2026-11-04).
 - **Listing offers** → only the signed-in player's own offers while Bidding is open (A03, brief R17). They come from `you.offers`; the offer form's helpers are in `js/offers.js`. Buy/Sell in an offer row uses `.trade`, the goods `.good`.
 - **A feature isn't implemented** (fuel, hull, repair, ETA, upgrades) → show nothing for it (R01.4, R02.1).
+- **Something pinned to the window** → only the toasts (bottom right) and the floating mini-map on every game screen but the Command Deck (`.minimap`, top right, `--surface-float`; 2026-12-20). It grows after the pointer rests on it for 250 ms, or at once on keyboard focus, and never covers a control: the top bar and Market's sticky inspector keep its corner free. Don't add a third without the same care.
+- **A click spends or gives away something for good** (money, goods, ships, agents, connections) → `askFirst({ title: 'Do you want to…?', text, yes })` in `index.html`: the shared `#confirm-dialog`, Not now focused first. Not when the click is already the Confirm of its own form or dialog, and not for done buttons (D38).
+- **A level out of 10** (connections) → `.conn-bar`: ten segments, filled `--accent-selected`, a pending point dashed (D38).
 - **Need a value that has no token** → add a semantic token to `tokens.css` with a source comment, don't inline it.
 
 ## What to avoid

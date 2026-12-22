@@ -124,7 +124,7 @@ class GameControllerTest {
 				"p1", 0, emptyList(), emptyList(), emptyList(), null, null, null, emptyList(), null, null, null, null, null,
 				AssetsResponseDto(0, 0, 0, emptyList(), emptyList(), emptyList()),
 				null, emptyList(), 10, emptyList(), emptyList(), null, emptyList(), null, null, emptyList(), emptyList(), emptyList(), emptyList(),
-				emptyList(), null
+				emptyList(), null, emptyList(), null, null, emptyList()
 			)
 		)
 	}
@@ -433,7 +433,7 @@ class GameControllerTest {
 			TurnResponseDto(
 				1, "BIDDING",
 				emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null, null, emptyList(), emptyList(), null, emptyList(), emptyList(),
-				null, null, emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null
+				null, null, emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null, null
 			)
 		)
 		assertThat(started.you!!.money).isEqualTo(300)
@@ -691,7 +691,7 @@ class GameControllerTest {
 					"p2"
 				),
 				emptyList(), emptyList(), emptyList(), emptyList(), null, null, emptyList(), emptyList(), null, emptyList(), emptyList(), null, null,
-				emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null
+				emptyList(), emptyList(), emptyList(), null, emptyList(), null, emptyList(), null, null
 			)
 		)
 
@@ -1552,6 +1552,22 @@ class GameControllerTest {
 		restTestClient.post().uri("/api/games/{id}/loan", gameId).header("Authorization", "Bearer $owner")
 			.contentType(MediaType.APPLICATION_JSON).body("""{"amount": 10, "term": 5}""").exchange()
 			.expectStatus().isBadRequest.expectBody(String::class.java).isEqualTo("You already have a loan; repay it before taking another.")
+
+		// D41: only the borrower sees it can be undone; undone, the money is back as it was, and once only
+		val action = borrowed.you!!.undoable.single()
+		assertThat(action).isEqualTo(UndoableActionResponseDto(action.id, "Loan of 100 HT", -100, null))
+		assertThat(pollGame(other, gameId).expectBody(GameResponseDto::class.java).returnResult().responseBody!!.you!!.undoable).isEmpty()
+		val undo = { token: String ->
+			restTestClient.post().uri("/api/games/{id}/undo/{action}", gameId, action.id).header("Authorization", "Bearer $token").exchange()
+		}
+		undo(other).expectStatus().isEqualTo(HttpStatus.CONFLICT)
+			.expectBody(String::class.java).isEqualTo("This can't be undone any more.")
+		val undone = undo(owner).expectStatus().isOk.expectBody(GameResponseDto::class.java).returnResult().responseBody!!
+		assertThat(undone.you!!.loan!!.loan).isNull()
+		assertThat(undone.you!!.money).isEqualTo(borrowed.you!!.money - 100)
+		assertThat(undone.you!!.undoable).isEmpty()
+		undo(owner).expectStatus().isEqualTo(HttpStatus.CONFLICT)
+			.expectBody(String::class.java).isEqualTo("This can't be undone any more.")
 	}
 
 	@Test

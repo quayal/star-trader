@@ -18,6 +18,7 @@ import dev.adriangrzebyk.trader.game.battle.InvalidBattleException
 import dev.adriangrzebyk.trader.game.battle.Salvo
 import dev.adriangrzebyk.trader.game.control.ControlAudit
 import dev.adriangrzebyk.trader.game.control.ControlVerdict
+import dev.adriangrzebyk.trader.game.control.FineOwed
 import dev.adriangrzebyk.trader.game.control.PoliceRoll
 import dev.adriangrzebyk.trader.game.loan.LoanTerm
 import dev.adriangrzebyk.trader.game.news.ActiveTipOff
@@ -35,9 +36,12 @@ import dev.adriangrzebyk.trader.game.sabotage.InvalidSabotageException
 import dev.adriangrzebyk.trader.game.sabotage.Sabotage
 import dev.adriangrzebyk.trader.game.sabotage.SabotageTable
 import dev.adriangrzebyk.trader.game.sabotage.SabotageTarget
+import dev.adriangrzebyk.trader.game.sale.AssetOffer
+import dev.adriangrzebyk.trader.game.sale.OfferedAsset
 import dev.adriangrzebyk.trader.game.smuggling.LandingOdds
 import dev.adriangrzebyk.trader.game.smuggling.LandingOutcome
 import dev.adriangrzebyk.trader.game.smuggling.LandingRoll
+import dev.adriangrzebyk.trader.game.undo.UndoableAction
 
 /**
  * [turn] is null until the game starts; [prices] are each good's price at each system in this game, which Trading moves
@@ -324,7 +328,8 @@ data class Game(
 
 	/**
 	 * [audit]'s second roll (R129): a d6 less the political connections of the controlled corporation and of its backer, read on
-	 * the creator's table. A fine is paid from cash, then assets sold, and takes connections and sets reputation; an elimination
+	 * the creator's table. A fine is paid from cash when it covers it, else Control waits while the player sells ([payFine], D39);
+	 * it takes connections and sets reputation either way; an elimination
 	 * takes the corporation out of the game and costs its backer connections and 2d6 reputation. Public, but for what was sold.
 	 */
 	private fun withControlResolved(audit: ControlAudit, dice: Dice): Game {
@@ -333,11 +338,14 @@ data class Game(
 		val backer = audit.backer?.let { playerOf(it) }
 		val verdict = ControlVerdict(dice.d6(), subject.connections.controlReduction() + (backer?.connections?.controlReduction() ?: 0))
 		val result = verdict.result()
-		val (controlled, collection) = subject.afterControl(result, prices)
+		val (controlled, fineLeft) = subject.afterControl(result)
 		val lines =
 			mutableListOf("${subject.corporationName}'s reputation control: d6 ${verdict.text()}, ${result.text(subject.corporationName)}.")
-		collection?.seizedText()?.let { lines += "${subject.corporationName} sold to pay it: $it." }
-		val controlledGame = copy(players = replace(controlled), turn = current.withControlAudit(null))
+		if (fineLeft > 0) {
+			lines += "${subject.corporationName} must sell to pay the fine: Control waits for them."
+		}
+		val owed = FineOwed(subject.email, fineLeft).takeIf { fineLeft > 0 }
+		val controlledGame = copy(players = replace(controlled), turn = current.withControlAudit(null).withFineOwed(owed))
 			.withNoticed(current.number, lines, Notice.setback(result.noticeKind(), null, listOf(subject.email)))
 		val resolved = if (result.eliminated && backer != null) {
 			val loss = backer.afterBackingLost(result, dice.twoD6())
@@ -350,7 +358,23 @@ data class Game(
 		} else {
 			controlledGame
 		}
-		return resolved.withReputationControlled(dice)
+		return if (owed != null) resolved else resolved.withReputationControlled(dice)
+	}
+
+	/**
+	 * [email] pays the fine Control waits for (R129, D39): refused while their cash falls short and they still own something to
+	 * sell; with nothing left, they pay what they have and the rest is written off. Then Control goes on to the next reputation.
+	 */
+	fun payFine(email: String, dice: Dice): Game {
+		val player = playerOf(email)
+		val current = runningTurn()
+		val fine = current.fineOwed ?: throw InvalidGameOperationException("You have no fine to pay.")
+		fine.requireOwedBy(email)
+		val (paid, settled) = player.payFine(fine.amount)
+		val lines = listOf("${player.corporationName} paid its fine.") + listOfNotNull(settled.fineLogText(player.corporationName))
+		val after = copy(players = replace(paid), turn = current.withFineOwed(null).withoutAssetOffersBy(email))
+			.withLogged(current.number, lines)
+		return after.withReputationControlled(dice)
 	}
 
 	/**
@@ -378,9 +402,12 @@ data class Game(
 	private fun withPlayerNoticed(changed: Player, lines: List<String>, number: Int, notice: Notice): Game =
 		copy(players = replace(changed)).withNoticed(number, lines, notice)
 
-	/** Turn [number]'s Investment closing (R94): every loan at the end of its term is collected, any seizure logged. */
+	/**
+	 * Turn [number]'s Investment closing (R94, D39): every loan at the end of its term is paid from cash, which its borrower
+	 * raised by selling what they chose; what nothing was left to cover is written off, and only that is logged.
+	 */
 	private fun withLoansCollected(number: Int): Game = players.filter { it.loan?.fallsDueIn(number) == true }.fold(this) { game, player ->
-		val (collected, collection) = player.collectLoan(prices)
+		val (collected, collection) = player.collectLoan()
 		val notice = Notice.setback(NoticeKind.LOAN_SEIZED, null, listOf(player.email))
 		game.withPlayerNoticed(collected, listOfNotNull(collection.logText(player.corporationName)), number, notice)
 	}
@@ -439,11 +466,13 @@ data class Game(
 	fun result(): GameResult? = if (status == GameStatus.FINISHED) GameResult(standings(), winners()) else null
 
 	/**
-	 * Records that [email] is done investing (R44, E06-S01-2). Investment closes the moment the last player signals done
-	 * (D09), which opens Control with [dice] ([endInvestment]); a signal after that is refused (A04).
+	 * Records that [email] is done investing (R44, E06-S01-2), refused while a loan falls due that their cash doesn't cover
+	 * and they still have something to sell (D39). Investment closes the moment the last player signals done (D09), which
+	 * opens Control with [dice] ([endInvestment]); a signal after that is refused (A04).
 	 */
 	fun signalDoneInvesting(email: String, dice: Dice): Game {
-		playerOf(email)
+		val player = playerOf(email)
+		player.checkLoanCovered(loanOwedBy(player))
 		val signalled = copy(turn = investing().signalDoneInvesting(email))
 		val current = signalled.runningTurn()
 		return if (current.everyoneDoneInvesting(activePlayers().map { it.email })) signalled.endInvestment(current, dice) else signalled
@@ -529,15 +558,17 @@ data class Game(
 
 	/**
 	 * This game with [tipOff]'s opportunity taken by [email] (R111): a legal one announced with the taker, an illegal one
-	 * secret. [changed] is the player after taking it.
+	 * secret. [changed] is the player after taking it. They may undo it until they're done (D41), unless dice were rolled for it
+	 * ([undoable] false).
 	 */
-	private fun withOpportunityTaken(email: String, tipOff: ActiveTipOff, changed: Player): Game {
+	private fun withOpportunityTaken(email: String, tipOff: ActiveTipOff, changed: Player, undoable: Boolean = true): Game {
 		val terms = checkNotNull(tipOff.tipOff.opportunity)
 		val line = "${changed.corporationName} took the opportunity to ${terms.description()}.".takeIf { terms.legal }
-		return copy(
+		val taken = copy(
 			players = replace(changed),
 			news = news.withTipOff(tipOff.takenBy(email))
 		).withLogged(runningTurn().number, listOfNotNull(line))
+		return if (undoable) taken.withUndoable(playerOf(email), "Opportunity: ${terms.description()}", line, tipOff.slot) else taken
 	}
 
 	/** [email] buys [units] (1 to 10) of the illegal goods in [slot] into their ship [shipName] on the buy system's Planet (R112). */
@@ -644,7 +675,9 @@ data class Game(
 			)
 		}
 		val group = PassengerGroup(ship.name, route.from, route.to, count)
-		return withPlayerChanged(player.boardPassengers(group), listOf(player.boardedLog(group)), current.number)
+		val line = player.boardedLog(group)
+		return withPlayerChanged(player.boardPassengers(group), listOf(line), current.number)
+			.withUndoable(player, "$count passenger ${if (count == 1) "group" else "groups"} to ${destination.displayName} on ${ship.name}", line)
 	}
 
 	/** How many passenger groups of [route] nobody has taken this Opportunity (R125): public. */
@@ -676,7 +709,7 @@ data class Game(
 		val player = playerOf(email)
 		val name = player.ship(shipName)?.name ?: throw InvalidGameOperationException("Choose one of your ships.")
 		val sent = player.sendOnExpedition(name, number + roll)
-		val taken = withOpportunityTaken(email, tipOff, sent)
+		val taken = withOpportunityTaken(email, tipOff, sent, undoable = false)
 		if (roll == 1) {
 			val lost = taken.playerOf(email).abandonExpedition(name)
 			val notice = Notice.setback(NoticeKind.EXPEDITION_LOST, checkNotNull(player.ship(name)).system, listOf(email))
@@ -710,7 +743,8 @@ data class Game(
 		val current = opportunityAfterCollect(email)
 		val player = playerOf(email)
 		val delivered = player.deliver(shipName)
-		return withPlayerChanged(delivered, listOf(player.deliveredLog(checkNotNull(shipName))), current.number)
+		val line = player.deliveredLog(checkNotNull(shipName))
+		return withPlayerChanged(delivered, listOf(line), current.number).withUndoable(player, "Delivery by $shipName", line)
 	}
 
 	/**
@@ -744,7 +778,8 @@ data class Game(
 		val price = TipOff.entries.mapNotNull { it.opportunity as? OpportunityTerms.Furs }.firstOrNull { it.sellAt == system }?.salePrice
 			?: throw InvalidGameOperationException("Furs don't sell there.")
 		val sold = playerOf(email).sellSpecialAt(SpecialGoods.FURS, checkNotNull(system), ShipLocation.PORT, price)
-		return withPlayerChanged(sold, listOf("${sold.corporationName} sold furs at ${system.displayName}"), current.number)
+		val line = "${sold.corporationName} sold furs at ${system.displayName}"
+		return withPlayerChanged(sold, listOf(line), current.number).withUndoable(playerOf(email), "Furs sold at ${system.displayName}", line)
 	}
 
 	/**
@@ -951,9 +986,13 @@ data class Game(
 		return copy(players = replace(playerOf(email).moveAgent(agent, to)))
 	}
 
-	/** [email] offers their [agent] to [buyerEmail] for [price] HT on their Opportunity turn (R106). Private until it's bought. */
+	/**
+	 * [email] offers their [agent] to [buyerEmail] for [price] HT on their Opportunity turn (R106), or in Investment, or in
+	 * Control while their fine waits (D39). Private until it's bought.
+	 */
 	fun offerAgent(email: String, agent: Agent?, buyerEmail: String?, price: Int?): Game {
-		val current = opportunityAfterCollect(email)
+		val running = runningTurn()
+		val current = if (running.phase == TurnPhase.OPPORTUNITY) opportunityAfterCollect(email) else running.also { it.requireSelling(email) }
 		val offered = playerOf(email).checkAgentForSale(agent)
 		if (buyerEmail == null || buyerEmail == email || !hasPlayer(buyerEmail)) {
 			throw InvalidAgentException("Choose another player to sell to.")
@@ -981,6 +1020,7 @@ data class Game(
 		val place = seller.placeOfAgent(offer.agent)?.takeIf { it.location != ShipLocation.SPACE }
 			?: throw InvalidGameOperationException("This agent can't be sold now.")
 		val bought = buyer.buyAgent(offer.agent, offer.price, place)
+		bought.checkSpendingAllowed(buyer.money, loanOwedBy(buyer)) // D39
 		val sold = seller.sellAgent(offer.agent, offer.price)
 		val line = "${seller.corporationName} sold an agent at ${place.system.displayName} to ${buyer.corporationName}"
 		return copy(
@@ -993,6 +1033,70 @@ data class Game(
 			},
 			turn = after,
 			log = log + LogEntry.event(current.number, line)
+		)
+	}
+
+	/**
+	 * [email] offers [asset], a warehouse, factory or ship of theirs, to [buyerEmail] for [price] HT (D39): in Investment, or
+	 * in Control while their fine waits. It replaces their open offer of the same asset, and is private to the two of them.
+	 */
+	fun offerAsset(email: String, asset: OfferedAsset?, buyerEmail: String?, price: Int?): Game {
+		val seller = playerOf(email)
+		val current = runningTurn()
+		current.requireSelling(email)
+		if (asset == null) {
+			throw InvalidInvestmentException("Choose one of your warehouses, factories or ships.")
+		}
+		seller.checkOwns(asset)
+		if (buyerEmail == null || buyerEmail == email || activePlayers().none { it.email == buyerEmail }) {
+			throw InvalidInvestmentException("Choose another player to sell to.")
+		}
+		if (price == null || price < AssetOffer.MIN_PRICE) {
+			throw InvalidInvestmentException("Enter a whole number of HT, ${AssetOffer.MIN_PRICE} or more.")
+		}
+		return copy(turn = current.withAssetOffered(AssetOffer(0, email, buyerEmail, asset, price)))
+	}
+
+	/** [email] withdraws their open offer [id] (D39). */
+	fun withdrawAssetOffer(email: String, id: Int?): Game {
+		playerOf(email)
+		val current = runningTurn()
+		val offer = current.assetOffer(id)
+		offer.requireSeller(email)
+		return copy(turn = current.withoutAssetOffer(offer))
+	}
+
+	/**
+	 * [email] answers the offer [id] made to them (D39). [accept]ing pays the seller and the asset moves to them whole, as
+	 * [Player.sellAsset] and [Player.buyAsset] say; refused when it's no longer the seller's, or when it would leave the buyer
+	 * short of a loan falling due now. The sale is public, the price isn't (R29).
+	 */
+	fun answerAssetOffer(email: String, id: Int?, accept: Boolean): Game {
+		val buyer = playerOf(email)
+		val current = runningTurn()
+		val offer = current.assetOffer(id)
+		offer.requireBuyer(email)
+		val after = current.withoutAssetOffer(offer)
+		if (!accept) {
+			return copy(turn = after)
+		}
+		val seller = playerOf(offer.sellerEmail)
+		if (!seller.owns(offer.asset)) {
+			throw InvalidGameOperationException("This is no longer for sale.")
+		}
+		val (sold, piece) = seller.sellAsset(offer.asset, offer.price)
+		val bought = buyer.buyAsset(piece, offer.price, offer.asset.displayName())
+		bought.checkSpendingAllowed(buyer.money, loanOwedBy(buyer))
+		return copy(
+			players = players.map {
+				when (it.email) {
+					email -> bought
+					seller.email -> sold
+					else -> it
+				}
+			},
+			turn = after,
+			log = log + LogEntry.event(current.number, offer.soldLog(seller.corporationName, buyer.corporationName))
 		)
 	}
 
@@ -1009,7 +1113,9 @@ data class Game(
 	 * flag (D09): a player who signalled done may still invest until everyone has.
 	 */
 	fun buyWarehouseBlocks(email: String, system: StarSystem, blocks: Int): Game =
-		withInvestment(email, { it.warehouseBlocksLog(system, blocks) }) { it.buyWarehouseBlocks(system, blocks) }
+		withInvestment(email, "$blocks warehouse ${if (blocks == 1) "block" else "blocks"} at ${system.displayName}", {
+			it.warehouseBlocksLog(system, blocks)
+		}) { it.buyWarehouseBlocks(system, blocks) }
 
 	/**
 	 * [email] buys [units] of production of [goods] at [system] (R46, E06-S05): [Player.buyFactoryUnits] checks and applies
@@ -1019,8 +1125,11 @@ data class Game(
 	 * their first factory doesn't make them collect from it, which would block them and have it produce this turn: they are
 	 * recorded as collected. Done is a readiness flag (D09).
 	 */
-	fun buyFactoryUnits(email: String, system: StarSystem, goods: Goods, units: Int): Game =
-		withInvestment(email, { it.factoryUnitsLog(system, goods, units) }) { it.buyFactoryUnits(system, goods, units, prices) }
+	fun buyFactoryUnits(email: String, system: StarSystem, goods: Goods, units: Int): Game = withInvestment(
+		email,
+		"$units ${if (units == 1) "unit" else "units"} of ${goods.name} factory at ${system.displayName}",
+		{ it.factoryUnitsLog(system, goods, units) }
+	) { it.buyFactoryUnits(system, goods, units, prices) }
 
 	/**
 	 * [email] sells [units] units of their [goods] factory at [system] (R96): [Player.sellFactoryUnits] checks and applies it
@@ -1028,7 +1137,7 @@ data class Game(
 	 */
 	fun sellFactoryUnits(email: String, system: StarSystem, goods: Goods, units: Int): Game {
 		val factory = playerOf(email).factoryAt(system, goods)
-		return withInvestment(email, { player -> checkNotNull(factory).soldLog(player.corporationName, units) }) {
+		return withSale(email, { player -> checkNotNull(factory).soldLog(player.corporationName, units) }) {
 			it.sellFactoryUnits(system, goods, units, prices)
 		}
 	}
@@ -1044,14 +1153,14 @@ data class Game(
 		blocks: Int,
 		droppedGoods: Map<Goods, Int>,
 		droppedModules: Map<Module, Int>
-	): Game = withInvestment(email, {
+	): Game = withSale(email, {
 		it.warehouseBlocksSoldLog(system, blocks)
 	}) { it.sellWarehouseBlocks(system, blocks, droppedGoods, droppedModules) }
 
 	/** [email] borrows [amount] HT over [term] in Investment (R90, R91): see [Player.takeLoan]. Private, not logged (R29). */
 	fun takeLoan(email: String, amount: Int?, term: LoanTerm?): Game {
 		val number = investing().number
-		return withInvestment(email, null) { it.takeLoan(amount, term, number) }
+		return withInvestment(email, "Loan of $amount HT") { it.takeLoan(amount, term, number) }
 	}
 
 	/** [email] pays this turn's loan interest (R92): once per Investment, while it's due. Private, not logged (R29). */
@@ -1084,7 +1193,7 @@ data class Game(
 		if (isShipNameTaken(ship.name)) {
 			throw InvalidInvestmentException("There's already a ship called ${ship.name} in this game.")
 		}
-		return withInvestment(email, { it.shipOrderedLog(ship.name, shipyard) }) { it.buyShip(ship) }
+		return withInvestment(email, "New ship ${ship.name}", { it.shipOrderedLog(ship.name, shipyard) }) { it.buyShip(ship) }
 	}
 
 	/** The suggested names no ship in this game uses yet, ignoring case (R62), in [Ship.NAMES] order. */
@@ -1094,48 +1203,98 @@ data class Game(
 	private fun isShipNameTaken(name: String): Boolean = players.any { it.hasShipNamed(name) }
 
 	/** [email] fits one more [module] to their ship [shipName] at a shipyard (R65): see [Player.addModule]. Private, not logged. */
-	fun addModule(email: String, shipName: String, module: Module): Game = withInvestment(email, null) { it.addModule(shipName, module) }
+	fun addModule(email: String, shipName: String, module: Module): Game =
+		withInvestment(email, "${module.displayName} module for $shipName") { it.addModule(shipName, module) }
 
 	/** [email] fits every one of [modules] to their ship [shipName] in one go (R65; creator, 2026-11-26), or none of them. */
 	fun addModules(email: String, shipName: String, modules: List<Module>): Game =
-		withInvestment(email, null) { it.addModules(shipName, modules) }
+		withInvestment(email, "Modules for $shipName: ${modules.joinToString(", ") { it.displayName }}") { it.addModules(shipName, modules) }
 
 	/** [email] removes one [module] from their ship [shipName] at a shipyard (R65): see [Player.removeModule]. Private, not logged. */
-	fun removeModule(email: String, shipName: String, module: Module): Game = withInvestment(email, null) { it.removeModule(shipName, module) }
+	fun removeModule(email: String, shipName: String, module: Module): Game =
+		withInvestment(email, "${module.displayName} module removed from $shipName") { it.removeModule(shipName, module) }
 
 	/** [email] stores one legal [module] of their ship [shipName] in their warehouse at its Port (R122). Private, not logged. */
-	fun storeModule(email: String, shipName: String, module: Module): Game = withInvestment(email, null) { it.storeModule(shipName, module) }
+	fun storeModule(email: String, shipName: String, module: Module): Game =
+		withInvestment(email, "${module.displayName} module stored from $shipName") { it.storeModule(shipName, module) }
 
 	/** [email] fits one [module] from their warehouse to their ship [shipName] in that Port (R122). Private, not logged. */
 	fun fitStoredModule(email: String, shipName: String, module: Module): Game =
-		withInvestment(email, null) { it.fitStoredModule(shipName, module) }
+		withInvestment(email, "Stored ${module.displayName} module fitted to $shipName") { it.fitStoredModule(shipName, module) }
 
 	/** [email] moves one military [module] from their ship [fromShip] to [toShip] in the same Port (R123). Private, not logged. */
 	fun moveMilitaryModule(email: String, fromShip: String, toShip: String?, module: Module): Game =
-		withInvestment(email, null) { it.moveMilitaryModule(fromShip, toShip, module) }
+		withInvestment(email, "${module.displayName} module moved from $fromShip to $toShip") { it.moveMilitaryModule(fromShip, toShip, module) }
 
 	/** [email] replaces the crew of their ship [shipName] with one of [crewClass] (R89): see [Player.replaceCrew]. Private, not logged. */
 	fun replaceCrew(email: String, shipName: String, crewClass: CrewClass): Game =
-		withInvestment(email, null) { it.replaceCrew(shipName, crewClass) }
+		withInvestment(email, "Class ${crewClass.name} crew for $shipName") { it.replaceCrew(shipName, crewClass) }
 
 	/** [email] repairs all the damage on their ship [shipName] at a shipyard (R79): see [Player.repairShip]. Private, not logged. */
-	fun repairShip(email: String, shipName: String): Game = withInvestment(email, null) { it.repairShip(shipName) }
+	fun repairShip(email: String, shipName: String): Game = withInvestment(email, "Repair of $shipName") { it.repairShip(shipName) }
 
 	/**
 	 * [email] sells their ship [shipName] (R66): see [Player.sellShip]. The sale is public, without the amount (R29); what
 	 * happened to the cargo is private, so isn't logged.
 	 */
-	fun sellShip(email: String, shipName: String): Game = withInvestment(email, { it.shipSoldLog(shipName) }) { it.sellShip(shipName) }
+	fun sellShip(email: String, shipName: String): Game = withSale(email, { it.shipSoldLog(shipName) }) { it.sellShip(shipName) }
 
 	/**
 	 * This game once [change] applied to [email] in Investment, with the line [logged] writes from the player in the public
-	 * log when there is one.
+	 * log when there is one. They may undo it, listed as [label], until Investment closes (D41).
 	 */
-	private fun withInvestment(email: String, logged: ((Player) -> String)?, change: (Player) -> Player): Game {
+	private fun withInvestment(email: String, label: String, logged: ((Player) -> String)? = null, change: (Player) -> Player): Game {
 		val player = playerOf(email)
 		val investing = investing()
-		val line = logged?.let { LogEntry.event(investing.number, it(player)) }
-		return copy(players = replace(change(player)), log = log + listOfNotNull(line))
+		val line = logged?.invoke(player)
+		val changed = change(player)
+		changed.checkSpendingAllowed(player.money, loanOwedBy(player)) // D39: a loan falling due keeps its cash
+		return withPlayerChanged(changed, listOfNotNull(line), investing.number).withUndoable(player, label, line)
+	}
+
+	/** This game with the action just taken undoable (D41): its player was [before] it, and [announced] is its public log line, if any. */
+	private fun withUndoable(before: Player, label: String, announced: String?, tipOffSlot: Int? = null): Game {
+		val change = playerOf(before.email).changeSince(before)
+		return withTurn(runningTurn().withUndoable(UndoableAction(0, before.email, label, announced, tipOffSlot, change)))
+	}
+
+	/**
+	 * [email] undoes their action [id] (D41): what it changed is put back and paid back in full, and an opportunity it took is
+	 * free again. Possible until they're done with opportunities, or Investment closes, since nobody else has acted on it.
+	 * Logged publicly only when the action was.
+	 */
+	fun undo(email: String, id: Int): Game {
+		val player = playerOf(email)
+		val current = runningTurn()
+		val action = current.undoableAction(email, id)
+		undoRefusal(player, action)?.let { throw InvalidGameOperationException(it) }
+		return copy(
+			players = replace(player.undo(action.change, action.label)),
+			turn = current.withoutUndoable(action),
+			news = action.tipOffSlot?.let { news.withTipOff(news.inSlot(it).untaken()) } ?: news
+		).withLogged(current.number, listOfNotNull(action.undoneLog()))
+	}
+
+	/** Why [player] can't undo [action] now (D41), or null: a loan was given against it, or [Player.undoRefusal]. */
+	private fun undoRefusal(player: Player, action: UndoableAction): String? =
+		if (player.loan != null && runningTurn().hasLoanBackedBy(action)) {
+			"Undo or repay your loan first: it was given against this."
+		} else {
+			player.undoRefusal(action.change, loanOwedBy(player))
+		}
+
+	/** As [withInvestment] for a sale to the bank, open in Investment and in Control to [email] while their fine waits (D39). */
+	private fun withSale(email: String, logged: (Player) -> String, change: (Player) -> Player): Game {
+		val player = playerOf(email)
+		val current = runningTurn()
+		current.requireSelling(email)
+		return copy(players = replace(change(player)), log = log + LogEntry.event(current.number, logged(player)))
+	}
+
+	/** What [player] must hold in cash for a loan falling due in this Investment (R94, D39); null outside Investment or without one. */
+	private fun loanOwedBy(player: Player): Int? {
+		val current = turn?.takeIf { it.phase == TurnPhase.INVESTMENT } ?: return null
+		return player.loanOwedIn(current.number, current.hasPaidInterest(player.email))
 	}
 
 	/**
@@ -1187,7 +1346,11 @@ data class Game(
 				player.ships.associate { it.name to player.destinationsOf(it.name, security, police) }
 			},
 			turnNumber = turn?.number ?: 0,
-			backingAsk = turn?.controlAudit?.takeIf { it.asks(email) }
+			backingAsk = turn?.controlAudit?.takeIf { it.asks(email) },
+			assetOffers = turn?.assetOffersConcerning(email).orEmpty(),
+			loanOwed = loanOwedBy(player),
+			fineOwed = turn?.fineOwed?.takeIf { it.isOwedBy(email) }?.amount,
+			undoable = turn?.undoableBy(email).orEmpty().map { UndoableView(it, undoRefusal(player, it)) }
 		)
 	}
 
@@ -1644,7 +1807,7 @@ data class Game(
 	}
 
 	/**
-	 * Every try at [interception] rolled (R70, R71): the ships that tried have used their move (R72); each success holds
+	 * Every try at [interception] rolled (R70, R71): the ships that tried keep their jump (R72); each success holds
 	 * the arriving ship in the battle it starts (R73, R74).
 	 */
 	private fun withInterceptionRolled(interception: Interception, dice: Dice): Game {

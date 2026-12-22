@@ -21,8 +21,10 @@ import dev.adriangrzebyk.trader.game.NotepadStore
 import dev.adriangrzebyk.trader.game.OpenGamesService
 import dev.adriangrzebyk.trader.game.OpportunityService
 import dev.adriangrzebyk.trader.game.Player
+import dev.adriangrzebyk.trader.game.SaleService
 import dev.adriangrzebyk.trader.game.ShipJumpsService
 import dev.adriangrzebyk.trader.game.TradingService
+import dev.adriangrzebyk.trader.game.UndoService
 import dev.adriangrzebyk.trader.game.YourGamesService
 import dev.adriangrzebyk.trader.login.Session
 import org.springframework.http.HttpStatus
@@ -56,6 +58,8 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	private val cargoService = CargoService(gameStore)
 	private val investmentService = InvestmentService(gameStore, dice)
 	private val controlService = ControlService(gameStore, dice)
+	private val saleService = SaleService(gameStore, dice)
+	private val undoService = UndoService(gameStore)
 	private val notepadService = NotepadService(gameStore, notepadStore)
 	private val opportunityService = OpportunityService(gameStore, dice)
 	private val newsService = NewsService(gameStore)
@@ -402,6 +406,46 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	@PostMapping("/games/{id}/agents/offers/{offer}/decline")
 	fun declineAgentOffer(@PathVariable id: String, @PathVariable offer: Int, session: Session): GameResponseDto =
 		GameResponseDto(opportunityService.answerAgentOffer(id, session.email, offer, false), session.email)
+
+	/**
+	 * The player offers a warehouse, factory or ship of theirs to another player (D39): `{ kind, system, goods, ship, buyerId,
+	 * price }`. In Investment, or in Control while their fine waits.
+	 */
+	@PostMapping("/games/{id}/asset-offers")
+	fun offerAsset(
+		@PathVariable id: String,
+		@RequestBody(required = false) request: OfferAssetRequestDto?,
+		session: Session
+	): GameResponseDto {
+		val body = request ?: OfferAssetRequestDto()
+		val buyer = PlayerIds(gamePollingService.poll(id, session.email)).emailOf(body.buyerId)
+		return GameResponseDto(saleService.offerAsset(id, session.email, body.asset(), buyer, body.wholePrice()), session.email)
+	}
+
+	/** The buyer accepts an offer made to them (D39): they pay and the asset is theirs. `409` once it's gone. */
+	@PostMapping("/games/{id}/asset-offers/{offer}/accept")
+	fun acceptAssetOffer(@PathVariable id: String, @PathVariable offer: Int, session: Session): GameResponseDto =
+		GameResponseDto(saleService.answerAssetOffer(id, session.email, offer, true), session.email)
+
+	/** The buyer declines an offer made to them (D39). */
+	@PostMapping("/games/{id}/asset-offers/{offer}/decline")
+	fun declineAssetOffer(@PathVariable id: String, @PathVariable offer: Int, session: Session): GameResponseDto =
+		GameResponseDto(saleService.answerAssetOffer(id, session.email, offer, false), session.email)
+
+	/** The seller withdraws their offer (D39). */
+	@DeleteMapping("/games/{id}/asset-offers/{offer}")
+	fun withdrawAssetOffer(@PathVariable id: String, @PathVariable offer: Int, session: Session): GameResponseDto =
+		GameResponseDto(saleService.withdrawAssetOffer(id, session.email, offer), session.email)
+
+	/** The fined player pays the fine Control waits for (R129, D39); `400` while they're short and still own something to sell. */
+	@PostMapping("/games/{id}/control/fine")
+	fun payFine(@PathVariable id: String, session: Session): GameResponseDto =
+		GameResponseDto(saleService.payFine(id, session.email), session.email)
+
+	/** The player undoes an action from `you.undoable` (D41); `409` with the reason when it can't be, or once it's final. */
+	@PostMapping("/games/{id}/undo/{action}")
+	fun undo(@PathVariable id: String, @PathVariable action: Int, session: Session): GameResponseDto =
+		GameResponseDto(undoService.undo(id, session.email, action), session.email)
 
 	/** The player borrows in Investment (R90): `{ amount, term }`, term 4 or 8. `400` above the cap or with a loan open. */
 	@PostMapping("/games/{id}/loan")

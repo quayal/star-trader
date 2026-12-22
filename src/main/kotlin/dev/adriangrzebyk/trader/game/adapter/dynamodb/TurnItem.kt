@@ -6,6 +6,7 @@ import dev.adriangrzebyk.trader.game.Turn
 import dev.adriangrzebyk.trader.game.TurnPhase
 import dev.adriangrzebyk.trader.game.battle.BattleInterception
 import dev.adriangrzebyk.trader.game.control.ControlAudit
+import dev.adriangrzebyk.trader.game.control.FineOwed
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue
 
 /** A [Turn] as the attribute map nested in the game item (engineering standards §12). */
@@ -34,6 +35,8 @@ internal class TurnItem(val attributes: Map<String, AttributeValue>) {
 			RECRUITED_BY to strings(turn.recruitedBy),
 			CHALLENGED_BY to strings(turn.challengedBy),
 			AGENT_OFFERS to AttributeValue.fromL(turn.agentOffers.map { AttributeValue.fromM(AgentOfferItem(it).attributes) }),
+			ASSET_OFFERS to AttributeValue.fromL(turn.assetOffers.map { AttributeValue.fromM(AssetOfferItem(it).attributes) }),
+			UNDOABLE to AttributeValue.fromL(turn.undoable.map { AttributeValue.fromM(UndoableActionItem(it).attributes) }),
 			INTEREST_PAID to strings(turn.interestPaid),
 			LIMPY_USED_BY to strings(turn.limpyUsedBy),
 			DONE_NEWS to strings(turn.doneNews),
@@ -62,6 +65,9 @@ internal class TurnItem(val attributes: Map<String, AttributeValue>) {
 						CONTROL_ASKED to AttributeValue.fromL(it.asked.map { email -> AttributeValue.fromS(email) })
 					) + listOfNotNull(it.backer?.let { backer -> CONTROL_BACKER to AttributeValue.fromS(backer) })
 				)
+			},
+			turn.fineOwed?.let {
+				FINE_OWED to AttributeValue.fromM(mapOf(FINE_EMAIL to AttributeValue.fromS(it.email), FINE_AMOUNT to number(it.amount)))
 			},
 			turn.resolution?.let { RESOLUTION to AttributeValue.fromM(ResolutionItem(it).attributes) },
 			turn.interception?.let { INTERCEPTION to AttributeValue.fromM(InterceptionItem(it).attributes) },
@@ -144,7 +150,12 @@ internal class TurnItem(val attributes: Map<String, AttributeValue>) {
 					it.attribute(CONTROL_ASKED).l().map { email -> email.s() },
 					it[CONTROL_BACKER]?.s()
 				)
-			}
+			},
+			// Both absent from items saved before players chose what to sell (D39), and when there's nothing open.
+			assetOffers = attributes[ASSET_OFFERS]?.l().orEmpty().map { AssetOfferItem(it.m()).toAssetOffer() },
+			fineOwed = attributes[FINE_OWED]?.m()?.let { FineOwed(it.attribute(FINE_EMAIL).s(), it.attribute(FINE_AMOUNT).n().toInt()) },
+			// Absent from items saved before undo (D41): nothing done then can be undone.
+			undoable = attributes[UNDOABLE]?.l().orEmpty().map { UndoableActionItem(it.m()).toUndoableAction() }
 		)
 	}
 
@@ -169,6 +180,11 @@ internal class TurnItem(val attributes: Map<String, AttributeValue>) {
 		const val CONTROL_SUBJECT = "subject"
 		const val CONTROL_ASKED = "asked"
 		const val CONTROL_BACKER = "backer"
+		const val ASSET_OFFERS = "assetOffers"
+		const val UNDOABLE = "undoable"
+		const val FINE_OWED = "fineOwed"
+		const val FINE_EMAIL = "email"
+		const val FINE_AMOUNT = "amount"
 		const val LEGACY_SHIP_JUMPS = "SHIP_JUMPS"
 		const val NUMBER = "number"
 		const val PHASE = "phase"

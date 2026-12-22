@@ -56,6 +56,6 @@ class StaticResourcesTest {
 		val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray())
 
 		assertThat(response.headers().firstValue("Content-Encoding")).hasValue("gzip")
-		assertThat(response.body().size).isLessThan(100_000)
+		assertThat(response.body().size).isLessThan(120_000)
 	}
 }

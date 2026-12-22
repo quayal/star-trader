@@ -62,6 +62,7 @@ export function corporationCards(game, viewerId) {
 		eliminated: eliminatedText(player),
 		reputation: reputationText(player.reputation),
 		connections: connectionsText(player.connections),
+		connectionLevels: { political: 0, business: 0, criminal: 0, ...player.connections }, // the bars (creator, 2026-12-20)
 		connectionPoints: connectionPointsText(player.connectionPoints),
 	}));
 }

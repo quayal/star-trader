@@ -15,7 +15,6 @@ import dev.adriangrzebyk.trader.game.ledger.MoneyLedger
 import dev.adriangrzebyk.trader.game.loan.Loan
 import dev.adriangrzebyk.trader.game.loan.LoanCollection
 import dev.adriangrzebyk.trader.game.loan.LoanTerm
-import dev.adriangrzebyk.trader.game.loan.SeizedUnits
 import dev.adriangrzebyk.trader.game.news.Expedition
 import dev.adriangrzebyk.trader.game.news.SpecialGoods
 import dev.adriangrzebyk.trader.game.news.SpecialLot
@@ -23,7 +22,11 @@ import dev.adriangrzebyk.trader.game.news.TipOff
 import dev.adriangrzebyk.trader.game.news.TipOffNeed
 import dev.adriangrzebyk.trader.game.sabotage.InvalidSabotageException
 import dev.adriangrzebyk.trader.game.sabotage.SabotageTarget
+import dev.adriangrzebyk.trader.game.sale.OfferedAsset
+import dev.adriangrzebyk.trader.game.sale.SoldAsset
 import dev.adriangrzebyk.trader.game.smuggling.LandingOdds
+import dev.adriangrzebyk.trader.game.undo.Change
+import dev.adriangrzebyk.trader.game.undo.PlayerChange
 
 /**
  * A player's membership in one game; [email] is the membership key. [money] is private to its owner (R29);
@@ -1061,6 +1064,54 @@ data class Player(
 	private fun withFactoryReplaced(factory: Factory, by: Factory?): Player =
 		copy(factories = factories.mapNotNull { if (it.isFor(factory.system, factory.goods)) by else it })
 
+	// Undoing (D41).
+
+	/** What an action changed, from this player as they were [before] it: what [undo] puts back. */
+	fun changeSince(before: Player): PlayerChange = PlayerChange(
+		money = money - before.money,
+		reputation = reputation.value - before.reputation.value,
+		ships = Change.between(before.ships, ships) { it.name },
+		warehouses = Change.between(before.warehouses, warehouses) { it.system },
+		factories = Change.between(before.factories, factories) { it.system to it.goods },
+		passengerGroups = Change.between(before.passengerGroups, passengerGroups) { Triple(it.ship, it.from, it.to) },
+		loanTaken = loan.takeIf { it != before.loan }
+	)
+
+	/**
+	 * Why [change] can't be undone now, or null when it can: something it touched has changed since, an agent or passengers
+	 * would be left without their ship, or the money it brought is gone or kept for a loan of [owed] HT falling due (D39).
+	 */
+	fun undoRefusal(change: PlayerChange, owed: Int?): String? {
+		val left = money - change.money
+		val stranded = change.ships.firstOrNull { (it.before?.freePassengerSeats() ?: 0) < passengersBookedOn(it.after.name) }
+		val ridden = change.ships.firstOrNull { it.before == null && agentsAboard(it.after.name) > 0 }
+		return when {
+			!isLatest(change) -> "Something it changed has changed again since: undo that first."
+			ridden != null -> "Move your agents off ${ridden.after.name} first."
+			stranded != null -> "${stranded.after.name} has passengers booked on those seats."
+			change.money > 0 && left < 0 -> "Undoing this takes ${change.money} HT; you have $money HT."
+			change.money > 0 && owed != null && left < owed -> "Your loan of $owed HT falls due this Investment: you'd have $left HT."
+			else -> null
+		}
+	}
+
+	/** Whether everything [change] touched is still as it left it. */
+	private fun isLatest(change: PlayerChange): Boolean = change.ships.all { it.isLatestIn(ships) } &&
+		change.warehouses.all { it.isLatestIn(warehouses) } &&
+		change.factories.all { it.isLatestIn(factories) } &&
+		change.passengerGroups.all { it.isLatestIn(passengerGroups) } &&
+		(change.loanTaken == null || change.loanTaken == loan)
+
+	/** This player as if the action called [label] hadn't made [change]; the ledger keeps both movements. [undoRefusal] is checked first. */
+	fun undo(change: PlayerChange, label: String): Player = copy(
+		ships = change.ships.fold(ships) { items, ship -> ship.undoneIn(items) },
+		warehouses = change.warehouses.fold(warehouses) { items, warehouse -> warehouse.undoneIn(items) },
+		factories = change.factories.fold(factories) { items, factory -> factory.undoneIn(items) },
+		passengerGroups = change.passengerGroups.fold(passengerGroups) { items, group -> group.undoneIn(items) },
+		loan = if (change.loanTaken == null) loan else null,
+		reputation = reputation.changedBy(-change.reputation)
+	).receive(-change.money, "Undone: $label")
+
 	// Loans (R90–R96, D22).
 
 	/** The most this player may borrow now (R90): 100 HT a ship they own, yard and damaged ones included, 20 a warehouse block, plus their cash. */
@@ -1128,46 +1179,62 @@ data class Player(
 	}
 
 	/**
-	 * This player once their loan fell due at the end of its term (R94): what they owe comes from cash first, then from their
-	 * ships sold at [Ship.saleValue], highest first, then from factory units at [Factory.salePricePerUnit] ([prices]),
-	 * highest first and only as many as needed. A surplus stays in cash; whatever is still owed is written off.
+	 * What this player must have in cash in turn [turn]'s Investment for a loan falling due in it (R94, D39): what is owed,
+	 * plus that turn's interest when it's due and not [interestPaid]; null without a loan due then.
 	 */
-	fun collectLoan(prices: MarketPrices): Pair<Player, LoanCollection> =
-		withLoan(null).payOffBySelling(openLoan().amount, prices, LOAN_COLLECTED_REASON)
+	fun loanOwedIn(turn: Int, interestPaid: Boolean): Int? {
+		val due = loan?.takeIf { it.fallsDueIn(turn) } ?: return null
+		return due.repayment(owesInterestIn(turn) && !interestPaid)
+	}
+
+	/** Whether this player still owns something the bank buys (D39): a ship, a factory or a warehouse. */
+	fun hasAssetsToSell(): Boolean = ships.isNotEmpty() || factories.isNotEmpty() || warehouses.isNotEmpty()
 
 	/**
-	 * This player after paying [amount] HT for [reason] from cash first, then from their ships sold at [Ship.saleValue],
-	 * highest first, then from factory units at [Factory.salePricePerUnit] ([prices]), highest first and only as many as
-	 * needed (R94, R129). A surplus stays in cash; whatever is still owed is written off.
+	 * Refuses signalling done (D39) while a loan of [owed] HT falls due and their cash falls short, unless nothing is left to
+	 * sell: they choose what to sell first, the game doesn't.
 	 */
-	private fun payOffBySelling(amount: Int, prices: MarketPrices, reason: String): Pair<Player, LoanCollection> {
-		var owed = amount
-		var player = this
-		var collected = 0
-		fun settle() {
-			val paid = minOf(player.money, owed)
-			player = player.pay(paid, reason)
-			owed -= paid
-			collected += paid
+	fun checkLoanCovered(owed: Int?) {
+		if (owed != null && money < owed && hasAssetsToSell()) {
+			throw InvalidInvestmentException(
+				"Your loan of $owed HT falls due this Investment and you have $money HT. $SELL_FIRST"
+			)
 		}
-		settle()
-		val seizedShips = mutableListOf<String>()
-		for (ship in ships.sortedByDescending { it.saleValue() }) {
-			if (owed == 0) break
-			player = player.sellShip(ship.name)
-			seizedShips += ship.name
-			settle()
+	}
+
+	/**
+	 * Refuses this player, just changed from one with [before] HT, when the change spent money that a loan of [owed] HT
+	 * falling due now needs (D39): otherwise one who was done could spend below it before Investment closes.
+	 */
+	fun checkSpendingAllowed(before: Int, owed: Int?) {
+		if (owed != null && money < before && money < owed) {
+			throw InvalidInvestmentException("Your loan of $owed HT falls due this Investment: you can't spend below it. You'd have $money HT.")
 		}
-		val seizedUnits = mutableListOf<SeizedUnits>()
-		for (factory in factories.sortedByDescending { it.salePricePerUnit(prices) }) {
-			if (owed == 0) break
-			val price = factory.salePricePerUnit(prices)
-			val units = minOf(factory.size, (owed + price - 1) / price)
-			player = player.sellFactoryUnits(factory.system, factory.goods, units, prices)
-			seizedUnits += SeizedUnits(factory.system, factory.goods, units)
-			settle()
+	}
+
+	/**
+	 * This player once their loan fell due at the end of its term (R94, D39): paid from cash, which they raised by selling
+	 * what they chose; whatever cash can't cover is written off, since they were only let through with nothing left to sell.
+	 */
+	fun collectLoan(): Pair<Player, LoanCollection> = withLoan(null).payWhatCashCovers(openLoan().amount, LOAN_COLLECTED_REASON)
+
+	/**
+	 * This player paying a reputation-control fine of [amount] HT (R129, D39): refused while their cash falls short and they
+	 * still own something to sell; with nothing left, they pay what they have and the rest is written off.
+	 */
+	fun payFine(amount: Int): Pair<Player, LoanCollection> {
+		if (money < amount && hasAssetsToSell()) {
+			throw InvalidGameOperationException("Your fine is $amount HT and you have $money HT. $SELL_FIRST")
 		}
-		return player to LoanCollection(collected, seizedShips, seizedUnits, owed)
+		return payWhatCashCovers(amount, FINE_REASON)
+	}
+
+	/** Whether this player's cash covers a fine of [amount] HT now (R129): then it's paid at once. */
+	fun canPay(amount: Int): Boolean = money >= amount
+
+	private fun payWhatCashCovers(amount: Int, reason: String): Pair<Player, LoanCollection> {
+		val paid = minOf(money, amount)
+		return pay(paid, reason) to LoanCollection(paid, amount - paid)
 	}
 
 	/** The ships of this player in Space, anywhere: the ones police controls (R128). */
@@ -1177,16 +1244,20 @@ data class Player(
 	fun policeBonusFor(shipName: String): Int = checkNotNull(ship(shipName)).policeBonus()
 
 	/**
-	 * This player after a reputation control read [result] (R129): the fine paid, from assets sold when cash falls short
-	 * (what that took is the second part, null without a fine), every connection lowered and the reputation set, as the creator's
-	 * table says. An eliminated result is [eliminate]; nothing else is paid then.
+	 * This player after a reputation control read [result] (R129): every connection lowered and the reputation set, as the
+	 * creator's table says, and the fine paid when cash covers it. The second part is the fine still owed, 0 without one or
+	 * once paid: Control waits while they sell what they choose ([payFine], D39). An eliminated result is [eliminate].
 	 */
-	fun afterControl(result: ControlResult, prices: MarketPrices): Pair<Player, LoanCollection?> {
+	fun afterControl(result: ControlResult): Pair<Player, Int> {
 		if (result.eliminated) {
-			return eliminate() to null
+			return eliminate() to 0
 		}
-		val (fined, collection) = if (result.fine > 0) payOffBySelling(result.fine, prices, FINE_REASON) else this to null
-		return fined.withControlRead(result) to collection
+		val read = withControlRead(result)
+		return when {
+			result.fine == 0 -> read to 0
+			read.canPay(result.fine) -> read.pay(result.fine, FINE_REASON) to 0
+			else -> read to result.fine
+		}
 	}
 
 	/** This player with every connection lowered and the reputation set as [result] says (R129). */
@@ -1469,6 +1540,75 @@ data class Player(
 
 	private fun withAgent(recruited: RecruitedAgent): Player = copy(agents = agents.map { if (it.agent == recruited.agent) recruited else it })
 
+	/** Whether [asset] is this player's to sell (D39): their warehouse or factory there, or their ship by that name. */
+	fun owns(asset: OfferedAsset): Boolean = when (asset) {
+		is OfferedAsset.WarehouseAt -> warehouseAt(asset.system) != null
+		is OfferedAsset.FactoryOf -> factoryAt(asset.system, asset.goods) != null
+		is OfferedAsset.ShipNamed -> ship(asset.name) != null
+	}
+
+	/** Refuses offering [asset] (D39) unless it's theirs. */
+	fun checkOwns(asset: OfferedAsset) {
+		if (!owns(asset)) {
+			throw InvalidInvestmentException("Choose one of your warehouses, factories or ships.")
+		}
+	}
+
+	/**
+	 * This player after selling [asset] to another player for [price] (D39), and what left them: a warehouse or factory
+	 * whole, or a ship with its cargo and the passengers booked on it. Their own agents aboard step off, as when a ship
+	 * is sold (R107).
+	 */
+	fun sellAsset(asset: OfferedAsset, price: Int): Pair<Player, SoldAsset> {
+		checkOwns(asset)
+		val reason = "Sold ${asset.displayName()}"
+		return when (asset) {
+			is OfferedAsset.WarehouseAt -> {
+				val warehouse = checkNotNull(warehouseAt(asset.system))
+				copy(warehouses = warehouses - warehouse).receive(price, reason) to SoldAsset.SoldWarehouse(warehouse)
+			}
+			is OfferedAsset.FactoryOf -> {
+				val factory = checkNotNull(factoryAt(asset.system, asset.goods))
+				copy(factories = factories - factory).receive(price, reason) to SoldAsset.SoldFactory(factory)
+			}
+			is OfferedAsset.ShipNamed -> {
+				val ship = checkNotNull(ship(asset.name))
+				val booked = passengerGroups.filter { it.ship == ship.name }
+				withAgentsSteppedOff(ship).withoutShip(ship.name).withoutPassengersOn(ship.name).receive(price, reason) to
+					SoldAsset.SoldShip(ship, booked)
+			}
+		}
+	}
+
+	/**
+	 * This player after buying [sold] from another player for [price] (D39): refused when they can't pay, or when a factory
+	 * would put them over their factory cap (R84). A warehouse or factory merges into theirs there, if they have one.
+	 */
+	fun buyAsset(sold: SoldAsset, price: Int, name: String): Player {
+		if (price > money) {
+			throw InvalidInvestmentException("This costs $price HT; you have $money HT.")
+		}
+		val paid = pay(price, "Bought $name")
+		return when (sold) {
+			is SoldAsset.SoldWarehouse -> paid.withWarehouse(warehouseAt(sold.warehouse.system)?.mergedWith(sold.warehouse) ?: sold.warehouse)
+			is SoldAsset.SoldFactory -> {
+				if (sold.factory.size > factoryCap() - factoryUnits()) {
+					throw InvalidInvestmentException(connections.factoryCapText())
+				}
+				val factory = sold.factory
+				paid.withFactory(factoryAt(factory.system, factory.goods)?.mergedWith(factory) ?: factory)
+			}
+			is SoldAsset.SoldShip -> paid.withShipBought(sold.ship, sold.passengers)
+		}
+	}
+
+	/** This player without the passengers booked on their ship [shipName] (D39: sold with it). */
+	private fun withoutPassengersOn(shipName: String): Player = copy(passengerGroups = passengerGroups.filterNot { it.ship == shipName })
+
+	/** This player with [ship], bought from another player, and the [passengers] booked on it (D39). */
+	private fun withShipBought(ship: Ship, passengers: List<PassengerGroup>): Player =
+		copy(ships = ships + ship, passengerGroups = passengerGroups + passengers)
+
 	/** This player with [factory] in place of their factory for that good at that system, or added when they had none. */
 	private fun withFactory(factory: Factory): Player {
 		val others = factories.filterNot { it.isFor(factory.system, factory.goods) }
@@ -1627,6 +1767,9 @@ data class Player(
 		const val PASSENGER_PENALTY_REASON = "Passengers not delivered"
 		const val FINE_REASON = "Fine"
 		const val LOAN_COLLECTED_REASON = "Loan collected"
+
+		/** What a player short of a debt due now is told to do (D39): they choose what goes, the game sells nothing for them. */
+		const val SELL_FIRST = "Sell something first: ships, factories, warehouse blocks, or to another player."
 
 		/** R92: what a turn's unpaid interest costs in reputation. */
 		const val UNPAID_INTEREST_REPUTATION = 4

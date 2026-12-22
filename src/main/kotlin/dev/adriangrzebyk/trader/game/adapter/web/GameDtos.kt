@@ -363,7 +363,8 @@ data class TurnResponseDto(
 	val owedChoices: List<String>,
 	val limpyAsk: String?,
 	val doneNews: List<String>,
-	val controlSubject: String?
+	val controlSubject: String?,
+	val fineOwedBy: String?
 ) {
 
 	/** [ships] are every ship in the game, for a battle's ships' details (R78). */
@@ -391,7 +392,8 @@ data class TurnResponseDto(
 		ids.ofAll(turn.owedChoices()),
 		turn.limpyAsk?.let { ids.of(it) },
 		ids.ofAll(turn.doneNews),
-		turn.controlAudit?.let { ids.of(it.subject) }
+		turn.controlAudit?.let { ids.of(it.subject) },
+		turn.fineOwed?.let { ids.of(it.email) }
 	)
 }
 
@@ -690,7 +692,11 @@ data class YouResponseDto(
 	val tipOffs: List<TipOffResponseDto>,
 	val expeditions: List<YourExpeditionResponseDto>,
 	val passengerGroups: List<PassengerGroupResponseDto>,
-	val backingAsk: String?
+	val backingAsk: String?,
+	val assetOffers: List<AssetOfferResponseDto>,
+	val loanDue: Int?,
+	val fineOwed: Int?,
+	val undoable: List<UndoableActionResponseDto>
 ) {
 
 	/** Maps [view], which [Game.viewFor] already limited to what its player may see (R17, R29); [ids] name the players. */
@@ -735,7 +741,11 @@ data class YouResponseDto(
 		view.tipOffs.map { TipOffResponseDto(it) },
 		player.expeditions.map { YourExpeditionResponseDto(it.ship.name, it.returnTurn, it.isDueIn(view.turnNumber)) },
 		player.passengerGroups.map { PassengerGroupResponseDto(it) },
-		view.backingAsk?.let { ids.of(it.subject) }
+		view.backingAsk?.let { ids.of(it.subject) },
+		view.assetOffers.map { AssetOfferResponseDto(it, ids) },
+		view.loanOwed,
+		view.fineOwed,
+		view.undoable.map { UndoableActionResponseDto(it) }
 	)
 }
 

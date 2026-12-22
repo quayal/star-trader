@@ -4,6 +4,7 @@ import dev.adriangrzebyk.trader.board.StarSystem.BETA_HYDRI
 import dev.adriangrzebyk.trader.board.StarSystem.GAMMA_LEPORIS
 import dev.adriangrzebyk.trader.board.StarSystem.MU_HERCULIS
 import dev.adriangrzebyk.trader.board.StarSystem.TAU_CETI
+import dev.adriangrzebyk.trader.game.control.FineOwed
 import dev.adriangrzebyk.trader.game.news.SpecialGoods
 import dev.adriangrzebyk.trader.game.news.SpecialLot
 import org.assertj.core.api.Assertions.assertThat
@@ -283,18 +284,67 @@ class GameControlTest {
 			.isEqualTo(Notice.setback(NoticeKind.CONTROL_FINED, null, listOf("ada@example.com")))
 	}
 
-	@Test
-	fun shouldSellAssetsWhenAFineCannotBePaidFromCash() {
+	/** Ada with 300 HT fined 400 HT (second d6 = 3): Control waits for her. */
+	private fun fineWaiting(): Game {
 		val broke = withReputation(investing, "ada@example.com", 5).let {
-			it.copy(players = it.players.map { player -> if (player.email == "ada@example.com") player.copy(money = 40) else player })
+			it.copy(players = it.players.map { player -> if (player.email == "ada@example.com") player.copy(money = 300) else player })
 		}
 		val waiting = controlled(broke, FakeDice.d6(6))
+		return waiting.answerBacking("grace@example.com", false, FakeDice.d6(3)).answerBacking("kim@example.com", false, FakeDice.d6(3))
+	}
 
-		val game = waiting.answerBacking("grace@example.com", false, FakeDice.d6(3)).answerBacking("kim@example.com", false, FakeDice.d6(3))
+	@Test
+	fun shouldWaitForAFinedPlayerToSellWhatTheyChooseWhenCashFallsShort() {
+		// D39: nothing is sold for her; the connections and reputation change at once
+		val game = fineWaiting()
 
 		val after = playerOf(game, "ada@example.com")
-		assertThat(after.ships.size).isLessThan(2)
-		assertThat(lines(game).any { it.startsWith("Orion Freight sold to pay it: ") }).isTrue()
+		assertThat(game.turn!!.phase).isEqualTo(TurnPhase.CONTROL)
+		assertThat(game.turn!!.fineOwed).isEqualTo(FineOwed("ada@example.com", 400))
+		assertThat(after.ships).hasSize(2)
+		assertThat(after.money).isEqualTo(300)
+		assertThat(lines(game)).contains("Orion Freight must sell to pay the fine: Control waits for them.")
+		assertThat(game.viewFor("ada@example.com")!!.fineOwed).isEqualTo(400)
+	}
+
+	@Test
+	fun shouldRefusePayingTheFineWhileShortAndStillOwningSomethingToSell() {
+		assertThatThrownBy { fineWaiting().payFine("ada@example.com", NO_CONTROL_ROLLS) }
+			.hasMessage("Your fine is 400 HT and you have 300 HT. ${Player.SELL_FIRST}")
+	}
+
+	@Test
+	fun shouldLetTheFinedPlayerSellAShipInControlThenPayAndGoOn() {
+		val waiting = fineWaiting()
+		assertThatThrownBy { waiting.sellShip("grace@example.com", graceShip) }
+			.hasMessage("In Control, only a player paying a fine can sell.")
+
+		val sold = waiting.sellShip("ada@example.com", adaShip)
+		val game = sold.payFine("ada@example.com", NO_CONTROL_ROLLS)
+
+		val after = playerOf(game, "ada@example.com")
+		assertThat(after.money).isEqualTo(playerOf(sold, "ada@example.com").money - 400)
+		assertThat(after.ships).hasSize(1)
+		assertThat(game.turn!!.fineOwed).isNull()
+		assertThat(game.turn!!.phase).isEqualTo(TurnPhase.BIDDING)
+		assertThat(lines(game)).contains("Orion Freight paid its fine.")
+	}
+
+	@Test
+	fun shouldWriteOffWhatAFinedPlayerWithNothingLeftCannotPay() {
+		val waiting = fineWaiting().let {
+			it.copy(players = it.players.map { player -> if (player.email == "ada@example.com") player.copy(ships = emptyList()) else player })
+		}
+
+		val game = waiting.payFine("ada@example.com", NO_CONTROL_ROLLS)
+
+		assertThat(playerOf(game, "ada@example.com").money).isZero()
+		assertThat(lines(game)).contains("Orion Freight couldn't pay its fine in full; the rest is written off.")
+	}
+
+	@Test
+	fun shouldRefuseAFineNobodyOwes() {
+		assertThatThrownBy { fineWaiting().payFine("grace@example.com", NO_CONTROL_ROLLS) }.hasMessage("You have no fine to pay.")
 	}
 
 	@Test
