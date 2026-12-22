@@ -66,6 +66,26 @@ data class Player(
 	/** This player after paying [amount] HT for [reason], recorded in their [ledger]. */
 	fun pay(amount: Int, reason: String): Player = copy(money = money - amount, ledger = ledger.recorded(-amount, reason))
 
+	/**
+	 * This player after sending [amount] HT to [recipient], a corporation (D44): a whole number of HT they have, less the
+	 * [promised] HT of an initiative bid still to be paid.
+	 */
+	fun sendMoney(amount: Int?, promised: Int, recipient: String): Player {
+		if (amount == null || amount < 1) {
+			throw InvalidTransferException("Enter a whole number of HT, 1 or more.")
+		}
+		if (amount > money) {
+			throw InvalidTransferException("You have $money HT.")
+		}
+		if (amount > money - promised) {
+			throw InvalidTransferException("You have $money HT and bid $promised HT for initiative: you can send ${money - promised} HT.")
+		}
+		return pay(amount, "Sent to $recipient")
+	}
+
+	/** This player after being sent [amount] HT by [sender], a corporation (D44). */
+	fun receiveMoney(amount: Int, sender: String): Player = receive(amount, "Received from $sender")
+
 	/** This player after being paid [amount] HT for [reason], recorded in their [ledger]. */
 	fun receive(amount: Int, reason: String): Player = copy(money = money + amount, ledger = ledger.recorded(amount, reason))
 

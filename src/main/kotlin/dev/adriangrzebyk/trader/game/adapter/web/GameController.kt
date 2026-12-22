@@ -437,6 +437,14 @@ class GameController(idGenerator: GameIdGenerator, private val gameStore: GameSt
 	fun withdrawAssetOffer(@PathVariable id: String, @PathVariable offer: Int, session: Session): GameResponseDto =
 		GameResponseDto(saleService.withdrawAssetOffer(id, session.email, offer), session.email)
 
+	/** The player sends money to another (D44): `{ playerId, amount }`, in any phase. Only the two of them ever see it. */
+	@PostMapping("/games/{id}/money/send")
+	fun sendMoney(@PathVariable id: String, @RequestBody(required = false) request: SendMoneyRequestDto?, session: Session): GameResponseDto {
+		val body = request ?: SendMoneyRequestDto()
+		val recipient = PlayerIds(gamePollingService.poll(id, session.email)).emailOf(body.playerId)
+		return GameResponseDto(saleService.sendMoney(id, session.email, recipient, body.wholeAmount()), session.email)
+	}
+
 	/** The fined player pays the fine Control waits for (R129, D39); `400` while they're short and still own something to sell. */
 	@PostMapping("/games/{id}/control/fine")
 	fun payFine(@PathVariable id: String, session: Session): GameResponseDto =

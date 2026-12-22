@@ -60,3 +60,10 @@ data class AssetOfferResponseDto(
 		offer.price
 	)
 }
+
+/** `{ playerId, amount }`: money sent to another player (D44). */
+data class SendMoneyRequestDto(val playerId: String? = null, val amount: BigDecimal? = null) {
+
+	/** The amount as a whole number, or null when it isn't one, so the domain refuses it with its own message. */
+	fun wholeAmount(): Int? = amount?.let { runCatching { it.intValueExact() }.getOrNull() }
+}

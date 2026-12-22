@@ -519,6 +519,16 @@ data class Turn(
 		}
 	}
 
+	/** What [email] has promised to pay but hasn't yet (D44): their initiative bid (R27) until Bidding closes, else 0. */
+	fun promisedBy(email: String): Int = if (phase == TurnPhase.BIDDING) bidAmountOf(email) else 0
+
+	/** Refuses [email] giving money away while Control waits for their fine (D39, D44). */
+	fun requireNoFineOwedBy(email: String) {
+		if (waitsForFineOf(email)) {
+			throw InvalidGameOperationException("Pay your fine before you send money.")
+		}
+	}
+
 	/** Whether [email]'s reputation has been examined this Control (R129). */
 	fun hasBeenControlled(email: String): Boolean = email in controlled
 

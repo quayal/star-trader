@@ -1016,6 +1016,21 @@
 					<h2 id="deck-account-title">Your account</h2>
 					<ul class="corporation__list account-list" id="deck-account" tabindex="0"></ul>
 					<div><button class="quiet-button" id="deck-account-more" type="button" hidden></button></div>
+					<!-- D44: money to another player, at any time; only the two of them see it. -->
+					<form class="offer-form" id="send-money-form" aria-labelledby="send-money-title" novalidate>
+						<h3 class="field-label" id="send-money-title">Send money</h3>
+						<p class="muted">Only the two of you see it. What it’s for, and whether it comes back, is between you.</p>
+						<div>
+							<label class="field-label" for="send-money-to">To</label>
+							<select class="control" id="send-money-to"></select>
+						</div>
+						<div>
+							<label class="field-label" for="send-money-amount">Amount (HT)</label>
+							<input class="control price-input" id="send-money-amount" inputmode="numeric" autocomplete="off">
+						</div>
+						<div><button class="btn" type="submit">Send</button></div>
+					</form>
+					<p class="message" id="send-money-message" role="status" tabindex="-1"></p>
 				</section>
 				<!-- E04-S01: from Ship-jumps on. Static markup, updated on render, so the chosen place and focus survive the poll. -->
 				<section class="panel" id="turn-order-panel" aria-labelledby="turn-order-title" hidden>
@@ -2419,7 +2434,7 @@
 	import { BID_CLOSED_TEXT, BID_HINT, bidButtonLabel, bidLine, bidStatus, initiativeRolls, initiativeText, validateBid } from './js/initiative.js';
 	import { NO_SYSTEM_TRADES_TEXT, NO_TRADES_TEXT, shownTrades, systemTrades, yourTrades } from './js/trades.js';
 	import { assetsView } from './js/assets.js';
-	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines } from './js/account.js';
+	import { ACCOUNT_SHOWN, NO_MOVEMENTS_TEXT, accountLines, moneyReceivedTexts, sendMoneyQuestion } from './js/account.js';
 	import { corporationName, statusItems } from './js/status.js';
 	import { NEWS_DONE_TEXT, NO_TIP_OFFS_TEXT, newsAnnouncements, newsDoneState, tipOffGroups, unlearnedTipOffsWarning } from './js/news.js';
 	import { deliveriesDue, expeditionsDue, opportunitiesInAction, opportunityCost, opportunityForms, passengerForms, passengersAboard, specialSales } from './js/opportunities.js';
@@ -3580,7 +3595,23 @@
 		const button = $('deck-account-more');
 		button.hidden = more === 0 && !expanded;
 		button.textContent = expanded ? 'Show fewer' : `Show all (${more} more)`;
+		$('send-money-form').hidden = game.status !== 'RUNNING' || Boolean(game.players.find(player => player.id === viewerId)?.eliminated);
+		fillSelect('send-money-to', buyerChoices(game, viewerId));
 	}
+
+	$('send-money-form').addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const gameId = currentGameId;
+		const playerId = $('send-money-to').value;
+		const question = sendMoneyQuestion(lastGame, playerId, $('send-money-amount').value);
+		setActionMessage('send-money-message', question.error ?? '', Boolean(question.error));
+		if (question.error || !await askFirst(question) || gameId !== currentGameId) {
+			return;
+		}
+		if (await gameAction('money/send', { playerId, amount: question.amount }, 'send-money-message', `Sent ${question.amount} HT to ${question.to}.`)) {
+			$('send-money-amount').value = '';
+		}
+	});
 
 	/** Your trades (creator, 2026-11-18): newest first, the last few unless expanded; each links to its system. */
 	function renderYourTrades(game) {
@@ -6338,17 +6369,20 @@
 	/** Toasts for the public lines that arrived since the last render and have no card; they fade on their own. */
 	function showNewToasts(game) {
 		const length = game.log.length;
+		const ledger = game.you?.ledger ?? [];
 		if (toastedFrom?.id !== game.id) {
-			toastedFrom = { id: game.id, index: length }; // opening a game doesn't toast its history
+			toastedFrom = { id: game.id, index: length, ledger }; // opening a game doesn't toast its history
 			return;
 		}
-		if (length <= toastedFrom.index) {
+		const received = moneyReceivedTexts(toastedFrom.ledger, ledger); // D44: private, so never in the log
+		toastedFrom.ledger = ledger;
+		if (length <= toastedFrom.index && !received.length) {
 			return;
 		}
 		const { shown, more } = toasts(game.log, toastedFrom.index, viewerId);
 		toastedFrom.index = length;
 		const region = $('toasts');
-		[...shown, ...(more ? [`+${more} more in the Game log`] : [])].forEach((text, index, all) => {
+		[...received, ...shown, ...(more ? [`+${more} more in the Game log`] : [])].forEach((text, index, all) => {
 			const toast = element('div', { class: index === all.length - 1 && more ? 'toast toast--more' : 'toast' }, text);
 			region.append(toast);
 			setTimeout(() => toast.classList.add('toast--fading'), TOAST_MS);

@@ -1100,6 +1100,31 @@ data class Game(
 		)
 	}
 
+	/**
+	 * [email] sends [amount] HT to [recipientEmail] (D44), in any phase and whoever's turn it is: a loan, a bribe, whatever
+	 * the two agreed, which the game neither records nor enforces. Private to them (R29): nothing is logged, each finds it in
+	 * their own ledger. Final. Only money the game is about to collect stays put: a bid, a loan falling due now, a fine.
+	 */
+	fun sendMoney(email: String, recipientEmail: String?, amount: Int?): Game {
+		val sender = playerOf(email)
+		val current = runningTurn()
+		current.requireNoFineOwedBy(email)
+		val recipient = activePlayers().firstOrNull { it.email == recipientEmail && it.email != email }
+			?: throw InvalidTransferException("Choose another player to send money to.")
+		val sent = sender.sendMoney(amount, current.promisedBy(email), recipient.corporationName)
+		sent.checkSpendingAllowed(sender.money, loanOwedBy(sender))
+		val received = recipient.receiveMoney(sender.money - sent.money, sender.corporationName)
+		return copy(
+			players = players.map {
+				when (it.email) {
+					email -> sent
+					recipient.email -> received
+					else -> it
+				}
+			}
+		)
+	}
+
 	/** This game moved on to Investment if its Opportunity is over (R102), else unchanged. */
 	private fun withOpportunityClosedIfOver(): Game {
 		val current = runningTurn()
